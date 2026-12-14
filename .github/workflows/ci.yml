@@ -15,7 +15,10 @@ concurrency:
 jobs:
   app:
     name: App gate (format, lint, typecheck, unit tests, build, e2e, audit)
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.58 cannot
+    # install browsers for ("Playwright does not support chromium on
+    # ubuntu26.04-x64"). Move back once @playwright/test supports it.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
