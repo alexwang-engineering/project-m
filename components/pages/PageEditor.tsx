@@ -189,8 +189,9 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
   const canSave =
     title.trim() !== '' && slug.trim() !== '' && tagIds.size > 0 && !saving;
 
-  function updateBlock(index: number, block: BlockDraft) {
-    setBlocks((prev) => prev.map((b, i) => (i === index ? block : b)));
+  // By id, not position: an upload can finish after blocks were moved or removed.
+  function updateBlock(block: BlockDraft) {
+    setBlocks((prev) => prev.map((b) => (b.id === block.id ? block : b)));
   }
 
   function removeBlock(index: number) {
@@ -650,7 +651,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
               block={block}
               pageId={pageId}
               pendingImportFile={pendingImportFiles.get(block.id)}
-              onChange={(updated) => updateBlock(index, updated)}
+              onChange={updateBlock}
               onRemove={() => removeBlock(index)}
               onMove={(direction) => moveBlock(index, direction)}
               canMoveUp={index > 0}

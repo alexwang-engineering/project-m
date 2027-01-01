@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   duplicatePageAction: vi.fn(),
   setPageLifecycleAction: vi.fn(),
   beginFileUploadAction: vi.fn(),
+  attachFileToPageAction: vi.fn(),
   replace: vi.fn(),
 }));
 vi.mock('@/app/actions/pages', () => mocks);
@@ -103,4 +104,50 @@ describe('page editor', () => {
       mocks.updatePageAction.mock.calls[1]![0].content.blocks,
     ).toHaveLength(2);
   });
+});
+
+it('keeps what is typed while a picture uploads, even if the block moves', async () => {
+  let finish: (value: unknown) => void = () => {};
+  mocks.beginFileUploadAction.mockReturnValue(
+    new Promise((resolve) => (finish = resolve)),
+  );
+  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x' }));
+  const user = userEvent.setup();
+  render(
+    <PageEditor
+      writableTags={tags}
+      initial={{
+        ...existing,
+        blocks: [
+          ...existing.blocks,
+          {
+            id: 'b2',
+            type: 'image',
+            fileId: '',
+            alt: '',
+            captionHtml: '',
+            previewUrl: '',
+            uploading: false,
+          },
+        ],
+      }}
+    />,
+  );
+  await user.upload(
+    screen.getByLabelText('Choose image'),
+    new File(['x'], 'cell.png', { type: 'image/png' }),
+  );
+  await user.type(screen.getByLabelText('Image alt text'), 'A plant cell');
+  await user.click(screen.getAllByRole('button', { name: 'Move up' })[1]!);
+  await waitFor(() => expect(mocks.beginFileUploadAction).toHaveBeenCalled());
+  finish({ ok: false, message: 'Too big.' });
+  expect(await screen.findByText('Too big.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Image alt text')).toHaveValue('A plant cell');
+  expect(screen.getAllByRole('button', { name: 'Remove block' })).toHaveLength(
+    2,
+  );
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(mocks.updatePageAction.mock.calls[0]![0].content.blocks).toHaveLength(
+    1,
+  );
 });

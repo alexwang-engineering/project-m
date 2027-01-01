@@ -552,6 +552,7 @@ export function BlockEditor({
                 disabled={block.uploading}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
+                  e.target.value = '';
                   if (!file) return;
                   setError(null);
                   onChange({ ...block, uploading: true });
@@ -559,16 +560,19 @@ export function BlockEditor({
                     ? 'application/pdf'
                     : 'application/zip';
                   const result = await uploadFile(file, mediaType, pageId);
+                  // What was typed during the upload is in the newest block.
+                  const latest = blockRef.current;
+                  if (latest.type !== 'file') return;
                   if (result.ok) {
-                    onChange({
-                      ...block,
+                    onChangeRef.current({
+                      ...latest,
                       uploading: false,
                       fileId: result.fileId,
-                      label: block.label || file.name,
+                      label: latest.label || file.name,
                     });
                   } else {
                     setError(result.message);
-                    onChange({ ...block, uploading: false });
+                    onChangeRef.current({ ...latest, uploading: false });
                   }
                 }}
               />
@@ -618,6 +622,7 @@ export function BlockEditor({
                 disabled={block.uploading}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
+                  e.target.value = '';
                   if (!file) return;
                   setError(null);
                   const previewUrl = URL.createObjectURL(file);
@@ -637,16 +642,22 @@ export function BlockEditor({
                     return;
                   }
                   const result = await uploadFile(file, mediaType, pageId);
+                  const latest = blockRef.current;
+                  if (latest.type !== 'image') return;
                   if (result.ok) {
-                    onChange({
-                      ...block,
+                    onChangeRef.current({
+                      ...latest,
                       uploading: false,
                       fileId: result.fileId,
                       previewUrl,
                     });
                   } else {
                     setError(result.message);
-                    onChange({ ...block, uploading: false, previewUrl });
+                    onChangeRef.current({
+                      ...latest,
+                      uploading: false,
+                      previewUrl,
+                    });
                   }
                 }}
               />
