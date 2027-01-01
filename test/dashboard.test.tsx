@@ -122,4 +122,19 @@ describe('Dashboard', () => {
       await view.findByRole('link', { name: /Bring your calculator/ }),
     ).toHaveAttribute('href', '/announcements');
   });
+
+  it('closes a menu with Escape and puts focus back on its button', () => {
+    render(
+      <Dashboard pages={SAMPLE_PAGES} updates={[]} currentUser={SAMPLE_USER} />,
+    );
+    const bell = screen.getByRole('button', { name: 'Notifications' });
+    expect(bell).toHaveAttribute('aria-expanded', 'false');
+    bell.focus();
+    fireEvent.click(bell);
+    expect(screen.getByText('No new tag updates.')).toBeInTheDocument();
+    expect(bell).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(bell, { key: 'Escape' });
+    expect(screen.queryByText('No new tag updates.')).not.toBeInTheDocument();
+    expect(bell).toHaveFocus();
+  });
 });

@@ -178,6 +178,7 @@ function TopNav({
               setProfileOpen(false);
             }}
             aria-label="Notifications"
+            aria-expanded={notifOpen}
             className="relative flex h-[38px] w-[38px] items-center justify-center rounded-lg border border-transparent text-blue-100 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
           >
             <Bell size={18} strokeWidth={2} />
@@ -225,6 +226,8 @@ function TopNav({
               setProfileOpen((v) => !v);
               setNotifOpen(false);
             }}
+            aria-label={`Account: ${identity.name}`}
+            aria-expanded={profileOpen}
             className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-3 transition hover:border-slate-300"
           >
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef3fb] text-[11.5px] font-bold text-[#254889]">
@@ -717,6 +720,7 @@ function FloatingActionButton() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Create"
+        aria-expanded={open}
         className="flex h-14 w-14 items-center justify-center rounded-full bg-[#254889] text-white shadow-[0_10px_24px_rgba(37,72,137,0.28)] transition hover:bg-[#1d386c] active:scale-95"
       >
         {open ? <X size={22} strokeWidth={2.4} /> : <Plus size={22} strokeWidth={2.4} />}
