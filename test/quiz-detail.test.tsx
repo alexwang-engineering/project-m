@@ -9,6 +9,48 @@ vi.mock('@/app/actions/quizzes', () => ({
   submitQuizAttemptAction: submitAttempt,
 }));
 
+describe('a submission that never reaches the server', () => {
+  it('says so and lets the student try again', async () => {
+    submitAttempt.mockRejectedValueOnce(new Error('offline'));
+    const user = userEvent.setup();
+    render(
+      <QuizDetailView
+        quiz={{
+          id: 'quiz-1',
+          title: 'One question',
+          dueAt: null,
+          canManage: false,
+          myAttempt: null,
+          attempts: [],
+          attemptLimit: 1,
+          gradebookPolicy: 'highest',
+          attemptCount: 0,
+          questions: [
+            {
+              id: 'one',
+              prompt: 'Choose one',
+              kind: 'multiple_choice',
+              weight: 1,
+              choices: [
+                { id: 'a', label: 'A' },
+                { id: 'b', label: 'B' },
+              ],
+            },
+          ],
+        }}
+      />,
+    );
+    await user.click(screen.getByLabelText('A'));
+    await user.click(screen.getByRole('button', { name: 'Submit answers' }));
+    expect(
+      await screen.findByText(/server could not be reached/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Submit answers' }),
+    ).toBeEnabled();
+  });
+});
+
 describe('quiz answer controls', () => {
   it('submits radio and checkbox answers in their server contract shapes', async () => {
     submitAttempt.mockResolvedValue({ ok: true });

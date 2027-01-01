@@ -14,6 +14,7 @@ import { submitAssignmentAction } from '@/app/actions/assignments';
 import { sha256Hex } from '@/lib/files/client-hash';
 import { waitForFileReady } from '@/lib/files/poll-status';
 import type { AssignmentSummary } from '@/lib/content/assignments';
+import { attempt } from '@/lib/attempt';
 
 interface AssignmentsViewProps {
   assignments: readonly AssignmentSummary[];
@@ -60,12 +61,14 @@ async function submitFile(
   if (!sha256)
     return { ok: false, message: 'Could not read this file.', step: 'hashing' };
 
-  const ticket = await beginFileUploadAction({
-    filename: file.name,
-    sizeBytes: file.size,
-    sha256,
-    mediaType,
-  });
+  const ticket = await attempt(
+    beginFileUploadAction({
+      filename: file.name,
+      sizeBytes: file.size,
+      sha256,
+      mediaType,
+    }),
+  );
   if (!ticket.ok)
     return { ok: false, message: ticket.message, step: 'starting' };
 
@@ -83,11 +86,13 @@ async function submitFile(
   if (!verified.ok)
     return { ok: false, message: verified.message, step: 'verifying' };
 
-  const submitted = await submitAssignmentAction({
-    assignmentId,
-    fileId: ticket.file.id,
-    note: note.trim() || undefined,
-  });
+  const submitted = await attempt(
+    submitAssignmentAction({
+      assignmentId,
+      fileId: ticket.file.id,
+      note: note.trim() || undefined,
+    }),
+  );
   if (!submitted.ok)
     return { ok: false, message: submitted.message, step: 'recording' };
 

@@ -27,6 +27,7 @@ import {
 } from '@/app/actions/assignments';
 import type { AssignmentDetail } from '@/lib/content/assignments';
 import { PageBlocks, type BlockFileInfo } from '@/components/page-renderer';
+import { attempt } from '@/lib/attempt';
 
 interface SubmissionsViewProps {
   assignment: AssignmentDetail;
@@ -67,11 +68,13 @@ function GradeControl({
     setSaving(true);
     setError(null);
     setSaved(false);
-    const result = await gradeSubmissionAction(assignmentId, {
-      submissionId,
-      grade: parsed,
-      feedback: feedback.trim() || undefined,
-    });
+    const result = await attempt(
+      gradeSubmissionAction(assignmentId, {
+        submissionId,
+        grade: parsed,
+        feedback: feedback.trim() || undefined,
+      }),
+    );
     setSaving(false);
     if (!result.ok) {
       setError(result.message);
@@ -84,9 +87,8 @@ function GradeControl({
   async function handleRelease() {
     setSaving(true);
     setError(null);
-    const result = await releaseSubmissionGradeAction(
-      assignmentId,
-      submissionId,
+    const result = await attempt(
+      releaseSubmissionGradeAction(assignmentId, submissionId),
     );
     setSaving(false);
     if (!result.ok) {
@@ -174,7 +176,7 @@ function SubmissionRow({
   async function getFile() {
     setDownloading(true);
     setError(null);
-    const result = await createFileDownloadAction(fileId);
+    const result = await attempt(createFileDownloadAction(fileId));
     setDownloading(false);
     if (!result.ok) {
       setError(result.message);
@@ -325,15 +327,19 @@ export default function SubmissionsView({
     setStateError(null);
     const result =
       action === 'close'
-        ? await setAssignmentClosedAction(
-            assignment.id,
-            assignment.version,
-            assignment.closedAt === null,
+        ? await attempt(
+            setAssignmentClosedAction(
+              assignment.id,
+              assignment.version,
+              assignment.closedAt === null,
+            ),
           )
-        : await transitionAssignmentAction(
-            assignment.id,
-            assignment.version,
-            action === 'publish' ? 'published' : 'archived',
+        : await attempt(
+            transitionAssignmentAction(
+              assignment.id,
+              assignment.version,
+              action === 'publish' ? 'published' : 'archived',
+            ),
           );
     setChangingState(false);
     if (!result.ok) setStateError(result.message);
@@ -344,15 +350,17 @@ export default function SubmissionsView({
     if (!exception) return;
     setChangingState(true);
     setStateError(null);
-    const result = await setAssignmentExceptionAction(assignment.id, {
-      assignmentId: assignment.id,
-      studentId: exception.studentId,
-      extendedDueAt: exception.date
-        ? new Date(exception.date).toISOString()
-        : null,
-      withdraw: exception.withdraw,
-      reason: exception.reason,
-    });
+    const result = await attempt(
+      setAssignmentExceptionAction(assignment.id, {
+        assignmentId: assignment.id,
+        studentId: exception.studentId,
+        extendedDueAt: exception.date
+          ? new Date(exception.date).toISOString()
+          : null,
+        withdraw: exception.withdraw,
+        reason: exception.reason,
+      }),
+    );
     setChangingState(false);
     if (!result.ok) setStateError(result.message);
     else window.location.reload();

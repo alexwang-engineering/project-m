@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 
 import { createTagAction } from '@/app/actions/admin';
+import { attempt } from '@/lib/attempt';
 
 const fieldClass =
   'rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12.5px] text-slate-800 outline-none focus:border-brand-400';
@@ -20,11 +21,13 @@ export function CreateTagForm() {
     setSaving(true);
     setError(null);
     setMessage(null);
-    const result = await createTagAction({
-      name,
-      displayName,
-      reason: reason.trim() || undefined,
-    });
+    const result = await attempt(
+      createTagAction({
+        name,
+        displayName,
+        reason: reason.trim() || undefined,
+      }),
+    );
     setSaving(false);
     if (!result.ok) {
       setError(result.message);

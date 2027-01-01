@@ -10,6 +10,7 @@ import {
   type RosterRow,
 } from '@/lib/content/roster-csv';
 import type { RosterSyncReport } from '@/lib/content/roster-sync';
+import { attempt } from '@/lib/attempt';
 
 const fieldClass = 'text-[12.5px] text-slate-600';
 
@@ -71,7 +72,7 @@ export function RosterSyncPanel() {
   async function runSync(dryRun: boolean) {
     setBusy(dryRun ? 'preview' : 'apply');
     setError(null);
-    const result = await syncRosterAction(rows, dryRun);
+    const result = await attempt(syncRosterAction(rows, dryRun));
     setBusy(null);
     if (!result.ok) {
       setError(result.message);

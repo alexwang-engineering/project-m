@@ -8,6 +8,7 @@ import type { DeletedItem } from '@/lib/content/recently-deleted';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
+import { attempt } from '@/lib/attempt';
 
 export function RecentlyDeletedView({
   items,
@@ -23,10 +24,12 @@ export function RecentlyDeletedView({
     if (!window.confirm(`Restore “${item.title}” ${destination}?`)) return;
     setBusy(item.id);
     setError(null);
-    const result = await restoreDeletedItemAction({
-      id: item.id,
-      kind: item.kind,
-    });
+    const result = await attempt(
+      restoreDeletedItemAction({
+        id: item.id,
+        kind: item.kind,
+      }),
+    );
     if (!result.ok) setError(result.message);
     setBusy(null);
   }

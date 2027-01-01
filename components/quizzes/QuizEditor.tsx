@@ -8,6 +8,7 @@ import { createQuizAction } from '@/app/actions/quizzes';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { CHOICE_IDS, nextChoiceId } from '@/lib/choice-ids';
+import { attempt } from '@/lib/attempt';
 
 interface EditorTag {
   readonly id: string;
@@ -130,29 +131,32 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
   async function handleSave() {
     setSaving(true);
     setError(null);
-    const result = await createQuizAction({
-      title: title.trim(),
-      dueAt: dueAt ? new Date(dueAt).toISOString() : null,
-      tagIds: Array.from(tagIds),
-      attemptLimit: attemptLimit === 'unlimited' ? null : Number(attemptLimit),
-      gradebookPolicy,
-      questions: questions.map((q) =>
-        q.bankItemId
-          ? { bankItemId: q.bankItemId, weight: q.weight }
-          : {
-              prompt: q.prompt.trim(),
-              choices: q.choices.map((c) => ({
-                id: c.id,
-                label: c.label.trim(),
-              })),
-              kind: q.kind,
-              weight: q.weight,
-              ...(q.kind === 'multiple_choice'
-                ? { correctChoiceId: q.correctChoiceIds[0] }
-                : { correctChoiceIds: q.correctChoiceIds }),
-            },
-      ),
-    });
+    const result = await attempt(
+      createQuizAction({
+        title: title.trim(),
+        dueAt: dueAt ? new Date(dueAt).toISOString() : null,
+        tagIds: Array.from(tagIds),
+        attemptLimit:
+          attemptLimit === 'unlimited' ? null : Number(attemptLimit),
+        gradebookPolicy,
+        questions: questions.map((q) =>
+          q.bankItemId
+            ? { bankItemId: q.bankItemId, weight: q.weight }
+            : {
+                prompt: q.prompt.trim(),
+                choices: q.choices.map((c) => ({
+                  id: c.id,
+                  label: c.label.trim(),
+                })),
+                kind: q.kind,
+                weight: q.weight,
+                ...(q.kind === 'multiple_choice'
+                  ? { correctChoiceId: q.correctChoiceIds[0] }
+                  : { correctChoiceIds: q.correctChoiceIds }),
+              },
+        ),
+      }),
+    );
     if (!result.ok) {
       setError(result.message);
       setSaving(false);

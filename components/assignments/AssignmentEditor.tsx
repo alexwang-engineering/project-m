@@ -11,6 +11,7 @@ import type {
   AssignableStudent,
   AttachableInstructionPage,
 } from '@/lib/content/assignments';
+import { attempt } from '@/lib/attempt';
 
 interface EditorTag {
   readonly id: string;
@@ -69,17 +70,19 @@ export function AssignmentEditor({
   async function handleCreate() {
     setSaving(true);
     setError(null);
-    const result = await createAssignmentAction({
-      title: title.trim(),
-      dueAt: dueAt ? new Date(dueAt).toISOString() : null,
-      availableFrom: availableFrom
-        ? new Date(availableFrom).toISOString()
-        : null,
-      allowResubmission,
-      tagIds: Array.from(tagIds),
-      instructionsPageId: instructionsPageId || null,
-      selectedStudentIds: selectedOnly ? Array.from(studentIds) : null,
-    });
+    const result = await attempt(
+      createAssignmentAction({
+        title: title.trim(),
+        dueAt: dueAt ? new Date(dueAt).toISOString() : null,
+        availableFrom: availableFrom
+          ? new Date(availableFrom).toISOString()
+          : null,
+        allowResubmission,
+        tagIds: Array.from(tagIds),
+        instructionsPageId: instructionsPageId || null,
+        selectedStudentIds: selectedOnly ? Array.from(studentIds) : null,
+      }),
+    );
     if (!result.ok) {
       setError(result.message);
       setSaving(false);

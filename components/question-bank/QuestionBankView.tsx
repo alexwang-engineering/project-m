@@ -10,6 +10,7 @@ import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { CreateBankItemForm } from '@/components/question-bank/CreateBankItemForm';
 import type { BankItemSummary } from '@/lib/content/question-bank';
+import { attempt } from '@/lib/attempt';
 
 interface EditorTag {
   readonly id: string;
@@ -35,7 +36,7 @@ export function QuestionBankView({
   async function handleArchive(itemId: string) {
     setArchivingId(itemId);
     setError(null);
-    const result = await archiveBankItemAction({ itemId });
+    const result = await attempt(archiveBankItemAction({ itemId }));
     setArchivingId(null);
     if (!result.ok) {
       setError(result.message);

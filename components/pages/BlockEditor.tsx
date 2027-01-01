@@ -19,6 +19,7 @@ import { sha256Hex } from '@/lib/files/client-hash';
 import { waitForFileReady } from '@/lib/files/poll-status';
 import { RichTextField } from '@/components/pages/RichTextField';
 import type { BlockDraft } from '@/components/pages/block-draft';
+import { attempt } from '@/lib/attempt';
 
 interface BlockEditorProps {
   block: BlockDraft;
@@ -49,12 +50,14 @@ async function uploadFile(
   const sha256 = await sha256Hex(file).catch(() => null);
   if (!sha256) return { ok: false, message: 'Could not read this file.' };
 
-  const ticket = await beginFileUploadAction({
-    filename: file.name,
-    sizeBytes: file.size,
-    sha256,
-    mediaType,
-  });
+  const ticket = await attempt(
+    beginFileUploadAction({
+      filename: file.name,
+      sizeBytes: file.size,
+      sha256,
+      mediaType,
+    }),
+  );
   if (!ticket.ok) return { ok: false, message: ticket.message };
 
   const { error: uploadError } = await createClient()
@@ -68,10 +71,12 @@ async function uploadFile(
   const verified = await waitForFileReady(ticket.file.id);
   if (!verified.ok) return { ok: false, message: verified.message };
 
-  const attached = await attachFileToPageAction({
-    pageId,
-    fileId: ticket.file.id,
-  });
+  const attached = await attempt(
+    attachFileToPageAction({
+      pageId,
+      fileId: ticket.file.id,
+    }),
+  );
   if (!attached.ok) return { ok: false, message: attached.message };
 
   return { ok: true, fileId: ticket.file.id };

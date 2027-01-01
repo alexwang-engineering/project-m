@@ -16,6 +16,7 @@ import {
 } from '@/app/actions/guardians';
 import type { AdminTag, AdminUser } from '@/lib/content/admin';
 import type { GuardianLink } from '@/lib/content/guardians';
+import { attempt } from '@/lib/attempt';
 
 interface AdminRosterProps {
   users: readonly AdminUser[];
@@ -59,11 +60,13 @@ function ManageUserPanel({
     setBusy('role');
     setError(null);
     setMessage(null);
-    const result = await assignSystemRoleAction({
-      profileId: user.id,
-      role,
-      reason: roleReason.trim(),
-    });
+    const result = await attempt(
+      assignSystemRoleAction({
+        profileId: user.id,
+        role,
+        reason: roleReason.trim(),
+      }),
+    );
     setBusy(null);
     if (!result.ok) {
       setError(result.message);
@@ -81,11 +84,13 @@ function ManageUserPanel({
     setBusy('tag');
     setError(null);
     setMessage(null);
-    const result = await assignTagMembershipAction({
-      profileId: user.id,
-      tagId,
-      role: membershipRole,
-    });
+    const result = await attempt(
+      assignTagMembershipAction({
+        profileId: user.id,
+        tagId,
+        role: membershipRole,
+      }),
+    );
     setBusy(null);
     if (!result.ok) {
       setError(result.message);
@@ -105,11 +110,13 @@ function ManageUserPanel({
     setBusy('state');
     setError(null);
     setMessage(null);
-    const result = await setProfileStateAction({
-      profileId: user.id,
-      state: nextState,
-      reason: reason.trim(),
-    });
+    const result = await attempt(
+      setProfileStateAction({
+        profileId: user.id,
+        state: nextState,
+        reason: reason.trim(),
+      }),
+    );
     setBusy(null);
     if (!result.ok) {
       setError(result.message);
@@ -127,11 +134,13 @@ function ManageUserPanel({
     setBusy(key);
     setError(null);
     setMessage(null);
-    const result = await revokeSystemRoleAction({
-      profileId: user.id,
-      role: currentRole,
-      reason: reason.trim(),
-    });
+    const result = await attempt(
+      revokeSystemRoleAction({
+        profileId: user.id,
+        role: currentRole,
+        reason: reason.trim(),
+      }),
+    );
     setBusy(null);
     if (!result.ok) return setError(result.message);
     setMessage(`Revoked ${currentRole}.`);
@@ -148,12 +157,14 @@ function ManageUserPanel({
     setBusy(key);
     setError(null);
     setMessage(null);
-    const result = await revokeTagMembershipAction({
-      profileId: user.id,
-      tagId: membership.tagId,
-      role: membership.role,
-      reason: reason.trim(),
-    });
+    const result = await attempt(
+      revokeTagMembershipAction({
+        profileId: user.id,
+        tagId: membership.tagId,
+        role: membership.role,
+        reason: reason.trim(),
+      }),
+    );
     setBusy(null);
     if (!result.ok) return setError(result.message);
     setMessage(`Removed ${membership.tagName} · ${membership.role}.`);
@@ -167,11 +178,13 @@ function ManageUserPanel({
     setBusy('guardian');
     setError(null);
     setMessage(null);
-    const result = await linkGuardianAction({
-      pupilId: user.id,
-      guardianEmail: guardianEmail.trim(),
-      reason: guardianReason.trim(),
-    });
+    const result = await attempt(
+      linkGuardianAction({
+        pupilId: user.id,
+        guardianEmail: guardianEmail.trim(),
+        reason: guardianReason.trim(),
+      }),
+    );
     setBusy(null);
     if (!result.ok) {
       setError(result.message);
@@ -186,7 +199,7 @@ function ManageUserPanel({
     setBusy(linkId);
     setError(null);
     setMessage(null);
-    const result = await revokeGuardianLinkAction({ linkId });
+    const result = await attempt(revokeGuardianLinkAction({ linkId }));
     setBusy(null);
     if (!result.ok) {
       setError(result.message);

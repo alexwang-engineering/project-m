@@ -9,6 +9,7 @@ import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { formatRelativeTime } from '@/lib/relative-time';
 import { submitQuizAttemptAction } from '@/app/actions/quizzes';
 import type { QuizDetail } from '@/lib/content/quizzes';
+import { attempt } from '@/lib/attempt';
 
 interface QuizDetailViewProps {
   quiz: QuizDetail;
@@ -68,7 +69,9 @@ function TakeQuizForm({ quiz }: { quiz: QuizDetail }) {
   async function handleSubmit() {
     setSubmitting(true);
     setError(null);
-    const result = await submitQuizAttemptAction({ quizId: quiz.id, answers });
+    const result = await attempt(
+      submitQuizAttemptAction({ quizId: quiz.id, answers }),
+    );
     setSubmitting(false);
     if (!result.ok) {
       setError(result.message);

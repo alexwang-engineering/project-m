@@ -10,6 +10,7 @@ import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { CreateAnnouncementForm } from '@/components/announcements/CreateAnnouncementForm';
 import type { Announcement } from '@/lib/content/announcements';
+import { attempt } from '@/lib/attempt';
 
 interface EditorTag {
   readonly id: string;
@@ -101,7 +102,7 @@ export function AnnouncementsView({
   async function handleCancel(announcementId: string) {
     setCancellingId(announcementId);
     setError(null);
-    const result = await cancelAnnouncementAction({ announcementId });
+    const result = await attempt(cancelAnnouncementAction({ announcementId }));
     setCancellingId(null);
     if (!result.ok) {
       setError(result.message);

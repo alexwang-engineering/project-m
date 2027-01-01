@@ -9,6 +9,7 @@ import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { toCsv } from '@/lib/csv-export';
 import type { AuditLogEntry } from '@/lib/content/reports';
 import type { ContentSummary, RosterSummary } from '@/lib/content/reports';
+import { attempt } from '@/lib/attempt';
 
 interface ReportsViewProps {
   readonly rosterSummary: RosterSummary;
@@ -53,12 +54,14 @@ export function ReportsView({
   async function runQuery() {
     setLoading(true);
     setError(null);
-    const result = await getAuditLogAction({
-      from: from ? new Date(from).toISOString() : undefined,
-      to: to ? new Date(to).toISOString() : undefined,
-      action: action.trim() || undefined,
-      targetType: targetType.trim() || undefined,
-    });
+    const result = await attempt(
+      getAuditLogAction({
+        from: from ? new Date(from).toISOString() : undefined,
+        to: to ? new Date(to).toISOString() : undefined,
+        action: action.trim() || undefined,
+        targetType: targetType.trim() || undefined,
+      }),
+    );
     setLoading(false);
     if (!result.ok) {
       setError(result.message);

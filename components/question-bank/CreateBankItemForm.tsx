@@ -5,6 +5,7 @@ import { Loader2, Plus, Trash2 } from 'lucide-react';
 
 import { createBankItemAction } from '@/app/actions/question-bank';
 import { CHOICE_IDS, nextChoiceId } from '@/lib/choice-ids';
+import { attempt } from '@/lib/attempt';
 
 interface EditorTag {
   readonly id: string;
@@ -47,12 +48,14 @@ export function CreateBankItemForm({
   async function handleCreate() {
     setSaving(true);
     setError(null);
-    const result = await createBankItemAction({
-      prompt: prompt.trim(),
-      choices: choices.map((c) => ({ id: c.id, label: c.label.trim() })),
-      correctChoiceId,
-      tagIds: Array.from(tagIds),
-    });
+    const result = await attempt(
+      createBankItemAction({
+        prompt: prompt.trim(),
+        choices: choices.map((c) => ({ id: c.id, label: c.label.trim() })),
+        correctChoiceId,
+        tagIds: Array.from(tagIds),
+      }),
+    );
     setSaving(false);
     if (!result.ok) {
       setError(result.message);

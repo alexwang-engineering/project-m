@@ -12,6 +12,7 @@ import type {
   MigrationManifest,
   MigrationReportEntry,
 } from '@/lib/content/migration-types';
+import { attempt } from '@/lib/attempt';
 
 const STATUS_LABEL: Record<MigrationReportEntry['status'], string> = {
   imported: 'Imported',
@@ -66,14 +67,12 @@ export function MigrationImportPanel() {
     setError(null);
     const activeRunId = runId ?? crypto.randomUUID();
     setRunId(activeRunId);
-    const result = await importMigrationManifestAction(
-      manifest,
-      activeRunId,
-      dryRun,
+    const result = await attempt(
+      importMigrationManifestAction(manifest, activeRunId, dryRun),
     );
     setBusy(null);
-    if ('error' in result) {
-      setError(result.error);
+    if ('error' in result || 'ok' in result) {
+      setError('error' in result ? result.error : result.message);
       return;
     }
     setReport(result);

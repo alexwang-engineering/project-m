@@ -10,6 +10,7 @@ import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { CreateEventForm } from '@/components/calendar/CreateEventForm';
 import type { CalendarItem } from '@/lib/content/calendar';
+import { attempt } from '@/lib/attempt';
 
 interface EditorTag {
   readonly id: string;
@@ -111,7 +112,7 @@ export function CalendarView({
   async function handleCancel(eventId: string) {
     setCancellingId(eventId);
     setError(null);
-    const result = await cancelCalendarEventAction({ eventId });
+    const result = await attempt(cancelCalendarEventAction({ eventId }));
     setCancellingId(null);
     if (!result.ok) {
       setError(result.message);

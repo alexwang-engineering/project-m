@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 
 import { createCalendarEventAction } from '@/app/actions/calendar';
+import { attempt } from '@/lib/attempt';
 
 interface EditorTag {
   readonly id: string;
@@ -42,14 +43,16 @@ export function CreateEventForm({
     setSaving(true);
     setError(null);
     setMessage(null);
-    const result = await createCalendarEventAction({
-      title: title.trim(),
-      description: description.trim() || undefined,
-      startsAt: new Date(startsAt).toISOString(),
-      endsAt: endsAt ? new Date(endsAt).toISOString() : null,
-      broadcast,
-      tagIds: broadcast ? [] : Array.from(tagIds),
-    });
+    const result = await attempt(
+      createCalendarEventAction({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        startsAt: new Date(startsAt).toISOString(),
+        endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+        broadcast,
+        tagIds: broadcast ? [] : Array.from(tagIds),
+      }),
+    );
     setSaving(false);
     if (!result.ok) {
       setError(result.message);

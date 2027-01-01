@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 
 import { createAnnouncementAction } from '@/app/actions/announcements';
+import { attempt } from '@/lib/attempt';
 
 interface EditorTag {
   readonly id: string;
@@ -40,12 +41,14 @@ export function CreateAnnouncementForm({
     setSaving(true);
     setError(null);
     setMessage(null);
-    const result = await createAnnouncementAction({
-      title: title.trim(),
-      body: body.trim(),
-      broadcast,
-      tagIds: broadcast ? [] : Array.from(tagIds),
-    });
+    const result = await attempt(
+      createAnnouncementAction({
+        title: title.trim(),
+        body: body.trim(),
+        broadcast,
+        tagIds: broadcast ? [] : Array.from(tagIds),
+      }),
+    );
     setSaving(false);
     if (!result.ok) {
       setError(result.message);

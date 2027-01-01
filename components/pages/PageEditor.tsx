@@ -41,6 +41,7 @@ import {
   serializePageRecovery,
   type PageRecovery,
 } from '@/components/pages/page-recovery';
+import { attempt } from '@/lib/attempt';
 
 export interface EditorTag {
   readonly id: string;
@@ -188,7 +189,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
   async function resolveBlockFile(
     fileId: string,
   ): Promise<{ ok: true; file: File } | { ok: false; message: string }> {
-    const download = await createFileDownloadAction(fileId);
+    const download = await attempt(createFileDownloadAction(fileId));
     if (!download.ok) return { ok: false, message: download.message };
     const response = await fetch(download.download.url);
     if (!response.ok)
@@ -249,7 +250,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     };
 
     if (pageId === null) {
-      const result = await createPageAction(input);
+      const result = await attempt(createPageAction(input));
       if (!result.ok) {
         setError({ code: result.code, message: result.message });
         setSaving(false);
@@ -260,11 +261,13 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       clearPageRecoveries(null);
       router.replace(`/pages/${result.page.id}/edit`);
     } else {
-      const result = await updatePageAction({
-        pageId,
-        expectedVersion: version,
-        ...input,
-      });
+      const result = await attempt(
+        updatePageAction({
+          pageId,
+          expectedVersion: version,
+          ...input,
+        }),
+      );
       if (!result.ok) {
         setError({ code: result.code, message: result.message });
         setSaving(false);
@@ -304,12 +307,14 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     setSaving(true);
     setError(null);
     const nextState = lifecycle === 'published' ? 'draft' : 'published';
-    const result = await setPageLifecycleAction({
-      pageId,
-      expectedVersion: version,
-      nextState,
-      makePublic: nextState === 'published' && makePublic,
-    });
+    const result = await attempt(
+      setPageLifecycleAction({
+        pageId,
+        expectedVersion: version,
+        nextState,
+        makePublic: nextState === 'published' && makePublic,
+      }),
+    );
     if (!result.ok) {
       setError({ code: result.code, message: result.message });
       setSaving(false);
@@ -329,12 +334,14 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       return;
     setSaving(true);
     setError(null);
-    const result = await setPageLifecycleAction({
-      pageId,
-      expectedVersion: version,
-      nextState: 'archived',
-      makePublic: false,
-    });
+    const result = await attempt(
+      setPageLifecycleAction({
+        pageId,
+        expectedVersion: version,
+        nextState: 'archived',
+        makePublic: false,
+      }),
+    );
     if (!result.ok) {
       setError({ code: result.code, message: result.message });
       setSaving(false);
@@ -356,11 +363,13 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     if (!duplicateSlug) return;
     setSaving(true);
     setError(null);
-    const result = await duplicatePageAction({
-      pageId,
-      title: duplicateTitle,
-      slug: duplicateSlug,
-    });
+    const result = await attempt(
+      duplicatePageAction({
+        pageId,
+        title: duplicateTitle,
+        slug: duplicateSlug,
+      }),
+    );
     if (!result.ok) {
       setError({ code: result.code, message: result.message });
       setSaving(false);
