@@ -2,7 +2,15 @@
 
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Loader2,
+  Plus,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react';
 
 import { createQuizAction } from '@/app/actions/quizzes';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
@@ -92,6 +100,33 @@ function questionProblems(q: QuestionDraft): string[] {
 const fieldClass =
   'w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] text-slate-800 outline-none focus:border-brand-400';
 
+function QuestionButton({
+  label,
+  number,
+  icon: Icon,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  number: number;
+  icon: LucideIcon;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={`${label} question ${number}`}
+      title={label}
+      className="mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+    >
+      <Icon size={14} strokeWidth={2.4} />
+    </button>
+  );
+}
+
 export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
   const router = useRouter();
   const [title, setTitle] = useState('');
@@ -117,6 +152,22 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
   ]);
   function nextQuestionKey(): string {
     return `${questionIdPrefix}-q${questionCounter.current++}`;
+  }
+  function moveQuestion(index: number, step: -1 | 1) {
+    setQuestions((prev) => {
+      const moved = prev[index];
+      if (!moved || !prev[index + step]) return prev;
+      return prev.toSpliced(index, 1).toSpliced(index + step, 0, moved);
+    });
+  }
+  function duplicateQuestion(index: number) {
+    const key = nextQuestionKey();
+    setQuestions((prev) => {
+      const original = prev[index];
+      return original
+        ? prev.toSpliced(index + 1, 0, { ...original, key })
+        : prev;
+    });
   }
   function newQuestion(): QuestionDraft {
     return newQuestionDraft(nextQuestionKey());
@@ -299,6 +350,27 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
                       className={`${fieldClass} font-medium ${fromBank ? 'bg-slate-50 text-slate-500' : ''}`}
                     />
                   </div>
+                  <QuestionButton
+                    label="Move up"
+                    number={qIndex + 1}
+                    icon={ArrowUp}
+                    disabled={qIndex === 0}
+                    onClick={() => moveQuestion(qIndex, -1)}
+                  />
+                  <QuestionButton
+                    label="Move down"
+                    number={qIndex + 1}
+                    icon={ArrowDown}
+                    disabled={qIndex === questions.length - 1}
+                    onClick={() => moveQuestion(qIndex, 1)}
+                  />
+                  <QuestionButton
+                    label="Duplicate"
+                    number={qIndex + 1}
+                    icon={Copy}
+                    disabled={fromBank}
+                    onClick={() => duplicateQuestion(qIndex)}
+                  />
                   <button
                     type="button"
                     onClick={() =>
@@ -484,15 +556,18 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
                   </span>
                   <button
                     type="button"
+                    disabled={questions.some((q) => q.bankItemId === item.id)}
                     onClick={() =>
                       setQuestions((prev) => [
                         ...prev,
                         bankQuestionDraft(nextQuestionKey(), item),
                       ])
                     }
-                    className="text-brand-600 hover:text-brand-700 flex-shrink-0 text-[12px] font-semibold"
+                    className="text-brand-600 hover:text-brand-700 flex-shrink-0 text-[12px] font-semibold disabled:text-slate-500"
                   >
-                    + Add
+                    {questions.some((q) => q.bankItemId === item.id)
+                      ? 'Added'
+                      : '+ Add'}
                   </button>
                 </div>
               ))

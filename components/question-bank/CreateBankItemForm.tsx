@@ -43,6 +43,7 @@ export function CreateBankItemForm({
   const canSave =
     prompt.trim() !== '' &&
     choices.every((c) => c.label.trim() !== '') &&
+    correctChoiceId !== '' &&
     tagIds.size > 0 &&
     !saving;
 
@@ -114,8 +115,8 @@ export function CreateBankItemForm({
                 onClick={() =>
                   setChoices((prev) => {
                     const next = prev.filter((c) => c.id !== choice.id);
-                    if (correctChoiceId === choice.id)
-                      setCorrectChoiceId(next[0]?.id ?? 'a');
+                    // Never pick another answer silently: the teacher marks it.
+                    if (correctChoiceId === choice.id) setCorrectChoiceId('');
                     return next;
                   })
                 }
@@ -165,7 +166,16 @@ export function CreateBankItemForm({
           </button>
         </div>
       </div>
-      {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
+      {correctChoiceId === '' && (
+        <p role="status" className="mt-2 text-[12px] text-amber-800">
+          You removed the correct answer. Mark another one.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-[12px] text-red-600">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

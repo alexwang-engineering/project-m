@@ -62,3 +62,31 @@ it('says what is still missing, such as a correct answer that was removed', asyn
   ).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Create quiz' })).toBeDisabled();
 });
+
+it('moves and copies questions, and adds a bank question once', async () => {
+  const user = userEvent.setup();
+  const item = {
+    id: 'bank',
+    prompt: 'From the bank',
+    choices: [
+      { id: 'a', label: 'A' },
+      { id: 'b', label: 'B' },
+    ],
+    correctChoiceId: 'a',
+  };
+  render(<QuizEditor writableTags={[tag]} bankItems={[item]} />);
+  await user.type(screen.getByLabelText('Question 1 prompt'), 'First');
+  await user.click(
+    screen.getByRole('button', { name: 'Duplicate question 1' }),
+  );
+  await user.click(screen.getByRole('button', { name: 'Add from bank' }));
+  await user.click(screen.getByRole('button', { name: '+ Add' }));
+  expect(screen.getByRole('button', { name: 'Added' })).toBeDisabled();
+  await user.click(screen.getByRole('button', { name: 'Move up question 3' }));
+  expect(
+    [1, 2, 3].map(
+      (n) =>
+        screen.getByLabelText<HTMLInputElement>(`Question ${n} prompt`).value,
+    ),
+  ).toEqual(['First', 'From the bank', 'First']);
+});
