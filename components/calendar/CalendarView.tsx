@@ -72,6 +72,11 @@ function ItemRow({
             </Link>
           )}
         </p>
+        {item.description && (
+          <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-slate-600">
+            {item.description}
+          </p>
+        )}
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {item.tags.map((tag) => (
             <span
@@ -96,7 +101,7 @@ function ItemRow({
           type="button"
           onClick={onCancel}
           disabled={cancelling}
-          aria-label="Cancel event"
+          aria-label={`Cancel event ${item.title}`}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {cancelling ? (
@@ -124,7 +129,13 @@ export function CalendarView({
 
   const writableTagIds = new Set(writableTags.map((tag) => tag.id));
 
-  async function handleCancel(eventId: string) {
+  async function handleCancel(eventId: string, title: string) {
+    if (
+      !window.confirm(
+        `Cancel “${title}”? It disappears from everyone's calendar. This cannot be undone.`,
+      )
+    )
+      return;
     setCancellingId(eventId);
     setError(null);
     const result = await attempt(cancelCalendarEventAction({ eventId }));
@@ -152,7 +163,11 @@ export function CalendarView({
           <CreateEventForm writableTags={writableTags} isAdmin={isAdmin} />
         )}
 
-        {error && <p className="mb-4 text-[12.5px] text-red-600">{error}</p>}
+        {error && (
+          <p role="alert" className="mb-4 text-[12.5px] text-red-600">
+            {error}
+          </p>
+        )}
 
         {visibleItems.length === 0 ? (
           <EmptyState
@@ -185,7 +200,7 @@ export function CalendarView({
                           item={item}
                           canManage={canManage}
                           cancelling={cancellingId === item.id}
-                          onCancel={() => handleCancel(item.id)}
+                          onCancel={() => handleCancel(item.id, item.title)}
                         />
                       );
                     })}

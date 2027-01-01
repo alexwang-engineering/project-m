@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 import { CalendarView } from '@/components/calendar/CalendarView';
@@ -47,5 +47,27 @@ it('groups by day and links a quiz to the quiz itself', () => {
   expect(screen.getByRole('link', { name: 'Algebra' })).toHaveAttribute(
     'href',
     '/quizzes/q1',
+  );
+});
+
+it('asks before cancelling an event for everyone', () => {
+  const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+  show([{ ...item, description: 'Bring your violin' } as typeof item]);
+  expect(screen.getByText('Bring your violin')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel event Concert' }));
+  expect(confirm).toHaveBeenCalled();
+  expect(cancelCalendarEventAction).not.toHaveBeenCalled();
+});
+
+it('refuses an event that ends before it starts', () => {
+  show([]);
+  fireEvent.change(screen.getByLabelText('Starts at'), {
+    target: { value: '2090-01-02T10:00' },
+  });
+  fireEvent.change(screen.getByLabelText('Ends at'), {
+    target: { value: '2090-01-02T09:00' },
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'The end must be after the start.',
   );
 });

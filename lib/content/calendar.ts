@@ -27,6 +27,7 @@ export interface CalendarItem {
   readonly id: string;
   readonly kind: CalendarItemKind;
   readonly title: string;
+  readonly description?: string | null;
   readonly at: string;
   readonly endsAt: string | null;
   readonly isBroadcast: boolean;
@@ -68,7 +69,7 @@ export async function listUpcoming(
     client
       .from('calendar_events')
       .select(
-        'id, title, starts_at, ends_at, is_broadcast, created_by, calendar_event_tags(tag_id, tags!inner(tag_name))',
+        'id, title, description, starts_at, ends_at, is_broadcast, created_by, calendar_event_tags(tag_id, tags!inner(tag_name))',
       )
       .or(`starts_at.gte.${nowIso},ends_at.gte.${nowIso}`)
       .order('starts_at', { ascending: true })
@@ -112,6 +113,7 @@ export async function listUpcoming(
       id: e.id,
       kind: 'event' as const,
       title: e.title,
+      description: e.description,
       at: e.starts_at,
       endsAt: e.ends_at,
       isBroadcast: e.is_broadcast,
