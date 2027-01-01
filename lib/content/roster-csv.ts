@@ -12,10 +12,20 @@ export interface RosterRow {
 export const MAX_ROSTER_FILE_BYTES = 5 * 1024 * 1024;
 export const MAX_ROSTER_ROWS = 5_000;
 
+/** Splits a line and takes off the quotes some spreadsheet programs put around every cell. */
+function cellsOf(line: string): string[] {
+  return line.split(',').map((cell) =>
+    cell
+      .trim()
+      .replace(/^"(.*)"$/, '$1')
+      .trim(),
+  );
+}
+
 /**
  * Parses a roster CSV with header `email,systemRole,tags`, where `tags` is
  * a semicolon-separated list of `TAGNAME` or `TAGNAME:role` pairs (role
- * defaults to `member`). No RFC4180 quoted-field handling - email addresses
+ * defaults to `member`). No commas inside quotes - email addresses
  * and this project's tag_name format ([A-Z0-9][A-Z0-9_-]{1,31}) can never
  * contain a comma, so a plain split is sufficient and a full CSV parser
  * would be solving a problem this format doesn't have. Pure and
@@ -34,8 +44,8 @@ export function parseRosterCsv(text: string): {
 
   const lines = text
     .split(/\r\n|\r|\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+    .map((line, index) => ({ text: line.trim(), number: index + 1 }))
+    .filter((line) => line.text.length > 0);
   if (lines.length === 0)
     return { rows: [], parseErrors: ['The file is empty.'] };
   if (lines.length - 1 > MAX_ROSTER_ROWS)
@@ -46,7 +56,7 @@ export function parseRosterCsv(text: string): {
       ],
     };
 
-  const header = lines[0]!.split(',').map((cell) => cell.trim().toLowerCase());
+  const header = cellsOf(lines[0]!.text).map((cell) => cell.toLowerCase());
   const emailIdx = header.indexOf('email');
   const roleIdx = header.indexOf('systemrole');
   const tagsIdx = header.indexOf('tags');
@@ -62,8 +72,8 @@ export function parseRosterCsv(text: string): {
   const rows: RosterRow[] = [];
   const parseErrors: string[] = [];
   for (let i = 1; i < lines.length; i++) {
-    const cells = lines[i]!.split(',').map((cell) => cell.trim());
-    const lineNumber = i + 1;
+    const cells = cellsOf(lines[i]!.text);
+    const lineNumber = lines[i]!.number;
     const email = (cells[emailIdx] ?? '').toLowerCase();
     const systemRole = cells[roleIdx] ?? '';
     if (!email) {
@@ -78,6 +88,7 @@ export function parseRosterCsv(text: string): {
     }
     const tagsCell = cells[tagsIdx] ?? '';
     const memberships: RosterMembership[] = [];
+    let complete = true;
     for (const part of tagsCell
       .split(';')
       .map((p) => p.trim())
@@ -93,11 +104,13 @@ export function parseRosterCsv(text: string): {
         parseErrors.push(
           `Line ${lineNumber}: invalid role "${membershipRole}" for tag ${tagName}.`,
         );
+        complete = false;
         continue;
       }
       memberships.push({ tagName: tagName.toUpperCase(), membershipRole });
     }
-    rows.push({ email, systemRole, memberships });
+    // Half a row would read as "remove the rest of this person's tags".
+    if (complete) rows.push({ email, systemRole, memberships });
   }
   return { rows, parseErrors };
 }
