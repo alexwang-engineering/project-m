@@ -131,6 +131,10 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     null,
   );
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [removed, setRemoved] = useState<{
+    readonly block: BlockDraft;
+    readonly index: number;
+  } | null>(null);
   const [pendingImportFiles, setPendingImportFiles] = useState<
     Map<string, File>
   >(() => new Map(arrived?.files));
@@ -208,7 +212,16 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
   }
 
   function removeBlock(index: number) {
-    setBlocks((prev) => prev.filter((_, i) => i !== index));
+    const block = blocks[index];
+    if (!block) return;
+    setRemoved({ block, index });
+    setBlocks((prev) => prev.filter((b) => b.id !== block.id));
+  }
+
+  function undoRemove() {
+    if (!removed) return;
+    setBlocks((prev) => prev.toSpliced(removed.index, 0, removed.block));
+    setRemoved(null);
   }
 
   function moveBlock(index: number, direction: -1 | 1) {
@@ -705,6 +718,21 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
               canMoveDown={index < blocks.length - 1}
             />
           ))}
+        </div>
+
+        <div role="status">
+          {removed && (
+            <p className="mt-3 flex items-center gap-3 rounded-lg bg-slate-800 px-4 py-2.5 text-[13px] text-white">
+              {BLOCK_LABEL[removed.block.type]} removed.
+              <button
+                type="button"
+                onClick={undoRemove}
+                className="font-semibold underline underline-offset-2"
+              >
+                Undo
+              </button>
+            </p>
+          )}
         </div>
 
         <div className="relative mt-4">

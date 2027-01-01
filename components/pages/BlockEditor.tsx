@@ -96,13 +96,13 @@ function BlockShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="group relative rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-      <div className="mb-2 flex items-center justify-end gap-1 opacity-0 transition group-hover:opacity-100">
+    <div className="relative rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+      <div className="mb-2 flex items-center justify-end gap-1">
         <button
           type="button"
           disabled={!canMoveUp}
           onClick={() => onMove(-1)}
-          className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30"
+          className="flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-slate-700 disabled:opacity-30"
           aria-label="Move up"
         >
           <ArrowUp size={13} strokeWidth={2.4} />
@@ -111,7 +111,7 @@ function BlockShell({
           type="button"
           disabled={!canMoveDown}
           onClick={() => onMove(1)}
-          className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30"
+          className="flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-slate-700 disabled:opacity-30"
           aria-label="Move down"
         >
           <ArrowDown size={13} strokeWidth={2.4} />
@@ -464,7 +464,7 @@ export function BlockEditor({
               }
               className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-50"
             >
-              Remove row
+              Remove last row
             </button>
             <button
               type="button"
@@ -492,7 +492,7 @@ export function BlockEditor({
               }
               className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-50"
             >
-              Remove column
+              Remove last column
             </button>
           </div>
         </div>,

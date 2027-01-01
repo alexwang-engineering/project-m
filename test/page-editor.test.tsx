@@ -185,3 +185,25 @@ it('saves pending changes before publishing, and does not publish half a page', 
     ),
   );
 });
+
+it('puts a removed block back where it was', async () => {
+  const user = userEvent.setup();
+  render(
+    <PageEditor
+      writableTags={tags}
+      initial={{
+        ...existing,
+        blocks: [
+          { id: 'c1', type: 'code', code: 'first', language: '' },
+          { id: 'c2', type: 'code', code: 'second', language: '' },
+        ],
+      }}
+    />,
+  );
+  const code = () =>
+    screen.getAllByLabelText<HTMLTextAreaElement>('Code').map((f) => f.value);
+  await user.click(screen.getAllByRole('button', { name: 'Remove block' })[0]!);
+  expect(code()).toEqual(['second']);
+  await user.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(code()).toEqual(['first', 'second']);
+});
