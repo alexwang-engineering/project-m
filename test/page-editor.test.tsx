@@ -162,3 +162,26 @@ it('shows what is unsaved, and saves with the keyboard', async () => {
   expect(await screen.findByText('Saved')).toBeInTheDocument();
   expect(mocks.updatePageAction.mock.calls[0]![0].title).toBe('Fractions 2');
 });
+
+it('saves pending changes before publishing, and does not publish half a page', async () => {
+  mocks.setPageLifecycleAction.mockResolvedValue({
+    ok: true,
+    page: { id: 'p1', version: 5 },
+  });
+  const user = userEvent.setup();
+  render(<PageEditor writableTags={tags} initial={existing} />);
+  await user.click(screen.getByRole('button', { name: 'Add block' }));
+  await user.click(screen.getByRole('button', { name: 'YouTube video' }));
+  await user.type(screen.getByLabelText('Video title'), 'Intro');
+  await user.click(screen.getByRole('button', { name: 'Save and publish' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('not finished');
+  expect(mocks.setPageLifecycleAction).not.toHaveBeenCalled();
+  await user.click(screen.getAllByRole('button', { name: 'Remove block' })[1]!);
+  await user.type(screen.getByLabelText('Page title'), '!');
+  await user.click(screen.getByRole('button', { name: 'Save and publish' }));
+  await waitFor(() =>
+    expect(mocks.setPageLifecycleAction).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedVersion: 4, nextState: 'published' }),
+    ),
+  );
+});

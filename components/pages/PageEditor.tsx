@@ -269,7 +269,8 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     setPendingImportFiles(new Map(result.pendingFiles));
   }
 
-  async function handleSave() {
+  /** Saves, and returns the new version when everything on the page was saved. */
+  async function handleSave(): Promise<number | null> {
     setSaving(true);
     setError(null);
     // Blocks still mid-upload (e.g. an image with no file chosen yet) have
@@ -293,7 +294,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       if (!result.ok) {
         setError({ code: result.code, message: result.message });
         setSaving(false);
-        return;
+        return null;
       }
       clearPageRecoveries(null);
       if (blocks.some((block) => missingFromBlock(block)))
@@ -304,23 +305,22 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
         };
       // Still "saving" until the new page's own editor replaces this one.
       router.replace(`/pages/${result.page.id}/edit`);
-      return;
-    } else {
-      const result = await attempt(
-        updatePageAction({
-          pageId,
-          expectedVersion: version,
-          ...input,
-        }),
-      );
-      if (!result.ok) {
-        setError({ code: result.code, message: result.message });
-        setSaving(false);
-        return;
-      }
-      setVersion(result.page.version);
-      clearPageRecoveries(pageId);
+      return null;
     }
+    const result = await attempt(
+      updatePageAction({
+        pageId,
+        expectedVersion: version,
+        ...input,
+      }),
+    );
+    if (!result.ok) {
+      setError({ code: result.code, message: result.message });
+      setSaving(false);
+      return null;
+    }
+    setVersion(result.page.version);
+    clearPageRecoveries(pageId);
     const unfinished = blocks.filter((block) => missingFromBlock(block));
     setLeftOut(new Set(unfinished.map((block) => block.id)));
     // Unfinished blocks stay out of the clean state, so the browser draft
@@ -334,6 +334,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       }),
     );
     setSaving(false);
+    return unfinished.length === 0 ? result.page.version : null;
   }
 
   // Cmd+S or Ctrl+S, where the browser would offer to save the web page.
@@ -367,13 +368,17 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
 
   async function handlePublishToggle() {
     if (pageId === null || version === null) return;
+    const nextState = lifecycle === 'published' ? 'draft' : 'published';
+    // Pupils get what is on the screen, not what was last saved.
+    const readyVersion =
+      nextState === 'published' && dirty ? await handleSave() : version;
+    if (readyVersion === null) return;
     setSaving(true);
     setError(null);
-    const nextState = lifecycle === 'published' ? 'draft' : 'published';
     const result = await attempt(
       setPageLifecycleAction({
         pageId,
-        expectedVersion: version,
+        expectedVersion: readyVersion,
         nextState,
         makePublic: nextState === 'published' && makePublic,
       }),
@@ -518,10 +523,16 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
               <button
                 type="button"
                 onClick={handlePublishToggle}
-                disabled={saving}
+                disabled={
+                  saving || (lifecycle !== 'published' && dirty && !canSave)
+                }
                 className="hover:border-brand-400 hover:text-brand-700 flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-4 text-[12.5px] font-semibold text-slate-700 transition disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {lifecycle === 'published' ? 'Unpublish' : 'Publish'}
+                {lifecycle === 'published'
+                  ? 'Unpublish'
+                  : dirty
+                    ? 'Save and publish'
+                    : 'Publish'}
               </button>
             )}
             {pageId !== null && (
@@ -589,7 +600,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
                 <li key={line}>{line}</li>
               ))}
             </ul>
-            <p className="mt-1">Finish them, then save again.</p>
+            <p className="mt-1">Finish or remove them, then save again.</p>
           </section>
         )}
         <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
