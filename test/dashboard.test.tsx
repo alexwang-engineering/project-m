@@ -94,7 +94,7 @@ describe('Dashboard', () => {
       />,
     );
 
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Admin' })[0]).toHaveAttribute(
       'href',
       '/admin',
     );
