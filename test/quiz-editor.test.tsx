@@ -26,7 +26,10 @@ describe('quiz editor', () => {
     const user = userEvent.setup();
     render(<QuizEditor writableTags={[tag]} bankItems={[]} />);
     await user.type(screen.getByLabelText('Quiz title'), 'Primes');
-    await user.click(screen.getByRole('button', { name: 'Y9MA1' }));
+    const audience = screen.getByRole('button', { name: 'Y9MA1' });
+    expect(audience).toHaveAttribute('aria-pressed', 'false');
+    await user.click(audience);
+    expect(audience).toHaveAttribute('aria-pressed', 'true');
     await user.type(screen.getByLabelText('Question 1 prompt'), 'Which?');
     await user.click(screen.getByRole('button', { name: '+ Add choice' }));
     await user.click(

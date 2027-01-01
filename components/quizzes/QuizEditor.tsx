@@ -9,6 +9,7 @@ import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { CHOICE_IDS, nextChoiceId } from '@/lib/choice-ids';
 import { attempt } from '@/lib/attempt';
+import { TagPicker } from '@/components/ui/TagPicker';
 
 interface EditorTag {
   readonly id: string;
@@ -248,37 +249,12 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
               </select>
             </label>
           </div>
-          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-            {writableTags.length === 0 && (
-              <p className="text-[12.5px] text-slate-400">
-                You have no tags you can publish to.
-              </p>
-            )}
-            {writableTags.map((tag) => {
-              const active = tagIds.has(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() =>
-                    setTagIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(tag.id)) next.delete(tag.id);
-                      else next.add(tag.id);
-                      return next;
-                    })
-                  }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
-                    active
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
+          <TagPicker
+            tags={writableTags}
+            selected={tagIds}
+            onChange={setTagIds}
+            className="border-t border-slate-100 pt-3"
+          />
         </div>
 
         <div className="flex flex-col gap-4">

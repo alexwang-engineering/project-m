@@ -43,6 +43,7 @@ import {
   type PageRecovery,
 } from '@/components/pages/page-recovery';
 import { attempt } from '@/lib/attempt';
+import { TagPicker } from '@/components/ui/TagPicker';
 
 export interface EditorTag {
   readonly id: string;
@@ -577,37 +578,12 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
               className="flex-1 rounded border-none bg-slate-50 px-2 py-1 font-mono outline-none focus:bg-slate-100"
             />
           </div>
-          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-            {writableTags.length === 0 && (
-              <p className="text-[12.5px] text-slate-400">
-                You have no tags you can publish to.
-              </p>
-            )}
-            {writableTags.map((tag) => {
-              const active = tagIds.has(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() =>
-                    setTagIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(tag.id)) next.delete(tag.id);
-                      else next.add(tag.id);
-                      return next;
-                    })
-                  }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
-                    active
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
+          <TagPicker
+            tags={writableTags}
+            selected={tagIds}
+            onChange={setTagIds}
+            className="border-t border-slate-100 pt-3"
+          />
           {pageId === null && !canSave && (
             <p className="text-[12px] text-slate-500">
               Enter a page title and select at least one tag to create the

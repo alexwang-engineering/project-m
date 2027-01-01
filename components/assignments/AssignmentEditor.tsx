@@ -12,6 +12,7 @@ import type {
   AttachableInstructionPage,
 } from '@/lib/content/assignments';
 import { attempt } from '@/lib/attempt';
+import { TagPicker } from '@/components/ui/TagPicker';
 
 interface EditorTag {
   readonly id: string;
@@ -66,6 +67,23 @@ export function AssignmentEditor({
   const selectedInstructionPage = instructionPages.find(
     (page) => page.id === instructionsPageId,
   );
+
+  /** Instructions and pupils that the new tags do not cover would be refused, so they go. */
+  function changeTags(next: Set<string>) {
+    setTagIds(next);
+    if (selectedInstructionPage && !coversTags(selectedInstructionPage, next))
+      setInstructionsPageId('');
+    setStudentIds(
+      (selected) =>
+        new Set(
+          Array.from(selected).filter((studentId) =>
+            assignableStudents
+              .find((student) => student.id === studentId)
+              ?.tagIds.some((id) => next.has(id)),
+          ),
+        ),
+    );
+  }
 
   async function handleCreate() {
     setSaving(true);
@@ -207,53 +225,12 @@ export function AssignmentEditor({
               Only published pages available to every selected tag are shown.
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-            {writableTags.length === 0 && (
-              <p className="text-[12.5px] text-slate-400">
-                You have no tags you can publish to.
-              </p>
-            )}
-            {writableTags.map((tag) => {
-              const active = tagIds.has(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() =>
-                    setTagIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(tag.id)) next.delete(tag.id);
-                      else next.add(tag.id);
-                      const selectedPage = instructionPages.find(
-                        (page) => page.id === instructionsPageId,
-                      );
-                      if (selectedPage && !coversTags(selectedPage, next)) {
-                        setInstructionsPageId('');
-                      }
-                      setStudentIds(
-                        (selected) =>
-                          new Set(
-                            Array.from(selected).filter((studentId) =>
-                              assignableStudents
-                                .find((student) => student.id === studentId)
-                                ?.tagIds.some((id) => next.has(id)),
-                            ),
-                          ),
-                      );
-                      return next;
-                    })
-                  }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
-                    active
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
+          <TagPicker
+            tags={writableTags}
+            selected={tagIds}
+            onChange={changeTags}
+            className="border-t border-slate-100 pt-3"
+          />
           <fieldset className="border-t border-slate-100 pt-3">
             <legend className="text-[12.5px] font-medium text-slate-600">
               Audience
