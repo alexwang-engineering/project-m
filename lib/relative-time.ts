@@ -47,6 +47,23 @@ export function formatMoment(iso: string): string {
     .replace(' at ', ', ');
 }
 
+const SCHOOL_DAY = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London',
+  weekday: 'long',
+  day: 'numeric',
+  month: 'long',
+  year: 'numeric',
+});
+
+/** The school day a moment falls on: "Today", "Tomorrow" or "Friday 8 January". */
+export function formatDay(iso: string, now = new Date()): string {
+  const day = SCHOOL_DAY.format(new Date(iso));
+  if (day === SCHOOL_DAY.format(now)) return 'Today';
+  if (day === SCHOOL_DAY.format(new Date(now.getTime() + 24 * 60 * 60 * 1000)))
+    return 'Tomorrow';
+  return day.replace(',', '').replace(` ${now.getFullYear()}`, '');
+}
+
 /** "Fri 8 Jan, 16:00 (in 3 days)". "In 3 days" alone never says by what time. */
 export function formatDeadline(iso: string): string {
   return `${formatMoment(iso)} (${formatRelativeTime(iso)})`;
