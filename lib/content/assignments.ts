@@ -189,6 +189,7 @@ export async function getAssignmentDetail(
   client: Client,
   assignmentId: string,
 ): Promise<AssignmentDetail | null> {
+  if (!UUID.test(assignmentId)) return null;
   const {
     data: { user },
   } = await client.auth.getUser();
@@ -297,6 +298,7 @@ export async function getAssignmentStudentPreview(
   client: Client,
   assignmentId: string,
 ): Promise<AssignmentDetail | null> {
+  if (!UUID.test(assignmentId)) return null;
   const { data: allowed, error: accessError } = await client.rpc(
     'can_manage_assignment',
     { target_assignment: assignmentId },

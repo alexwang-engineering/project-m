@@ -12,9 +12,7 @@ export default async function AssignmentPreviewPage({
 }) {
   const { id } = await params;
   const supabase = await createServerClient();
-  const assignment = await getAssignmentStudentPreview(supabase, id).catch(
-    () => null,
-  );
+  const assignment = await getAssignmentStudentPreview(supabase, id);
   if (!assignment) notFound();
   const instructionFiles = assignment.instructions
     ? await createBlockFileDownloads(supabase, assignment.instructions.content)

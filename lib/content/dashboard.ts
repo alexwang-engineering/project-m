@@ -1,6 +1,9 @@
 import 'server-only';
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  isAuthRetryableFetchError,
+  type SupabaseClient,
+} from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
 import {
@@ -32,15 +35,20 @@ export async function getCurrentUserSummary(
 ): Promise<CurrentUserSummary | null> {
   const {
     data: { user },
+    error: userError,
   } = await client.auth.getUser();
+  // Signed out is an ordinary answer; not reaching the sign-in service is not.
+  if (userError && isAuthRetryableFetchError(userError)) throw userError;
   if (!user?.email) return null;
 
   const nowIso = new Date().toISOString();
-  const { data } = await client
+  const { data, error } = await client
     .from('role_assignments')
     .select('role')
     .lte('valid_from', nowIso)
     .or(`valid_until.is.null,valid_until.gt.${nowIso}`);
+  // Without this a teacher would silently be shown the student view.
+  if (error) throw error;
   const roles = new Set((data ?? []).map((row) => row.role));
   const role = roles.has('institution_admin')
     ? 'admin'

@@ -13,6 +13,14 @@ function requireEnvironment(name: string, value: string | undefined): string {
   return normalized;
 }
 
+/** False in a fresh checkout without .env.local, where pages render empty instead of failing. */
+export function isSupabaseConfigured(): boolean {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() &&
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim(),
+  );
+}
+
 /** Reads public Supabase configuration only when a client is created. */
 export function getPublicSupabaseEnvironment(): PublicSupabaseEnvironment {
   return {
