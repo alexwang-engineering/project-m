@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Copy,
   ChevronDown,
@@ -44,6 +44,7 @@ import {
 } from '@/components/pages/page-recovery';
 import { attempt } from '@/lib/attempt';
 import { TagPicker } from '@/components/ui/TagPicker';
+import { useLeaveWarning } from '@/lib/leave-warning';
 
 export interface EditorTag {
   readonly id: string;
@@ -73,6 +74,20 @@ function slugify(text: string): string {
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
   return slug || 'page';
+}
+
+function signatureOf(page: {
+  readonly title: string;
+  readonly slug: string;
+  readonly tagIds: readonly string[];
+  readonly blocks: readonly BlockDraft[];
+}): string {
+  return JSON.stringify({
+    title: page.title,
+    slug: page.slug,
+    tagIds: page.tagIds.toSorted(),
+    blocks: page.blocks,
+  });
 }
 
 /**
@@ -123,14 +138,18 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
   const [mpxError, setMpxError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState<PageRecovery | null>(null);
   const [recoveryReady, setRecoveryReady] = useState(false);
-  const cleanSignature = useRef(
-    JSON.stringify({
-      title: initial.title,
-      slug: initial.slug,
-      tagIds: [...initial.tagIds].sort(),
-      blocks: initial.blocks,
-    }),
+  /** What the server has. Compared with `signature` to know what is unsaved. */
+  const [cleanSignature, setCleanSignature] = useState(() =>
+    signatureOf(initial),
   );
+  const signature = signatureOf({
+    title,
+    slug,
+    tagIds: Array.from(tagIds),
+    blocks,
+  });
+  const dirty = signature !== cleanSignature;
+  useLeaveWarning(dirty);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,13 +178,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
 
   useEffect(() => {
     if (!recoveryReady) return;
-    const signature = JSON.stringify({
-      title,
-      slug,
-      tagIds: Array.from(tagIds).sort(),
-      blocks,
-    });
-    if (signature === cleanSignature.current) return;
+    if (!dirty) return;
     const timer = window.setTimeout(() => {
       const serialized = serializePageRecovery({
         pageId,
@@ -184,7 +197,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [blocks, pageId, recoveryReady, slug, tagIds, title, version]);
+  }, [blocks, dirty, pageId, recoveryReady, slug, tagIds, title, version]);
 
   const canSave =
     title.trim() !== '' && slug.trim() !== '' && tagIds.size > 0 && !saving;
@@ -312,14 +325,28 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     setLeftOut(new Set(unfinished.map((block) => block.id)));
     // Unfinished blocks stay out of the clean state, so the browser draft
     // keeps a copy of them until they are really saved.
-    cleanSignature.current = JSON.stringify({
-      title,
-      slug,
-      tagIds: Array.from(tagIds).sort(),
-      blocks: blocks.filter((block) => !missingFromBlock(block)),
-    });
+    setCleanSignature(
+      signatureOf({
+        title,
+        slug,
+        tagIds: Array.from(tagIds),
+        blocks: blocks.filter((block) => !missingFromBlock(block)),
+      }),
+    );
     setSaving(false);
   }
+
+  // Cmd+S or Ctrl+S, where the browser would offer to save the web page.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's')
+        return;
+      event.preventDefault();
+      if (canSave) void handleSave();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   function restoreRecovery() {
     if (!recovery) return;
@@ -454,6 +481,15 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
                   {error.message}
                 </p>
               ))}
+            <p role="status" className="text-[12.5px] text-slate-600">
+              {pageId === null
+                ? ''
+                : saving
+                  ? 'Saving…'
+                  : dirty
+                    ? 'Unsaved changes'
+                    : 'Saved'}
+            </p>
             <button
               type="button"
               onClick={handleSave}

@@ -151,3 +151,14 @@ it('keeps what is typed while a picture uploads, even if the block moves', async
     1,
   );
 });
+
+it('shows what is unsaved, and saves with the keyboard', async () => {
+  const user = userEvent.setup();
+  render(<PageEditor writableTags={tags} initial={existing} />);
+  expect(screen.getByText('Saved')).toBeInTheDocument();
+  await user.type(screen.getByLabelText('Page title'), ' 2');
+  expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
+  await user.keyboard('{Control>}s{/Control}');
+  expect(await screen.findByText('Saved')).toBeInTheDocument();
+  expect(mocks.updatePageAction.mock.calls[0]![0].title).toBe('Fractions 2');
+});
