@@ -5,6 +5,8 @@ import { createServerClient } from '@/lib/supabase/server';
 import { getQuizDetail, type QuizDetail } from '@/lib/content/quizzes';
 import { isSupabaseConfigured } from '@/lib/env';
 
+export const metadata = { title: 'Quiz' };
+
 interface QuizDetailPageProps {
   params: Promise<{ id: string }>;
 }

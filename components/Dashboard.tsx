@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   CalendarDays,
@@ -19,7 +19,7 @@ import {
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatRelativeTime, greeting } from '@/lib/relative-time';
 import { useClickOutside } from '@/lib/use-click-outside';
 import { SearchBox } from '@/components/search/SearchBox';
 import { clearAllPageRecoveries } from '@/components/pages/page-recovery';
@@ -154,21 +154,21 @@ function TopNav({
   return (
     <header className="bg-brand-600 sticky top-0 z-40 border-b border-brand-700 text-white shadow-sm">
       <div className="mx-auto flex min-h-16 max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-8">
-      <div className="flex items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2.5">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[15px] font-bold text-brand-700 shadow-sm">
           M
         </div>
-        <span className="whitespace-nowrap text-[15.5px] font-semibold tracking-tight text-white">
+        <span className={`whitespace-nowrap text-[15.5px] font-semibold tracking-tight text-white ${signedIn ? 'hidden sm:inline' : ''}`}>
           Project M
         </span>
         {signedIn && (
-          <div className="ml-4">
+          <div className="sm:ml-4">
             <PrimaryNavigation isAdmin={currentUser?.role === 'admin'} />
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         {signedIn && <SearchBox />}
         {/* Notifications */}
         <div className="relative" ref={notifRef}>
@@ -178,7 +178,8 @@ function TopNav({
               setProfileOpen(false);
             }}
             aria-label="Notifications"
-            className="relative flex h-[38px] w-[38px] items-center justify-center rounded-lg border border-transparent text-blue-100 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
+            aria-expanded={notifOpen}
+            className="relative flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg border border-transparent text-blue-100 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
           >
             <Bell size={18} strokeWidth={2} />
           </button>
@@ -203,7 +204,7 @@ function TopNav({
                       <span className="block text-[12.5px] font-semibold text-slate-900">
                         {update.title}
                       </span>
-                      <span className="mt-1 block text-[11px] text-slate-400">
+                      <span className="mt-1 block text-[11px] text-slate-500">
                         {update.tags.length > 0
                           ? update.tags.join(', ')
                           : 'Whole school'}{' '}
@@ -219,12 +220,14 @@ function TopNav({
 
         {/* Profile — Outlook-style role chip */}
         {signedIn ? (
-          <div className="relative" ref={profileRef}>
+          <div className="relative shrink-0" ref={profileRef}>
           <button
             onClick={() => {
               setProfileOpen((v) => !v);
               setNotifOpen(false);
             }}
+            aria-label={`Account: ${identity.name}`}
+            aria-expanded={profileOpen}
             className="flex items-center gap-2.5 rounded-full border border-slate-200 bg-white py-1 pl-1 pr-3 transition hover:border-slate-300"
           >
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#eef3fb] text-[11.5px] font-bold text-[#254889]">
@@ -286,14 +289,15 @@ function TagRail({
 }) {
   return (
     <div className="mb-8">
-      <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">Your tags</p>
-      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+      <p id="tag-filter" className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">Your tags</p>
+      <div role="group" aria-labelledby="tag-filter" className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
         {tags.map((tag) => {
           const active = tag.id === activeTag;
           return (
             <button
               key={tag.id}
               onClick={() => onSelect(tag.id)}
+              aria-pressed={active}
               className={`flex h-[34px] flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[12.5px] font-semibold transition ${
                 active
                   ? 'border-[#254889] bg-[#254889] text-white'
@@ -301,7 +305,7 @@ function TagRail({
               }`}
             >
               {tag.name}
-              <span className={active ? 'opacity-70' : 'text-slate-400'}>{tag.pageCount}</span>
+              <span className={active ? 'opacity-80' : 'text-slate-500'}>{tag.pageCount}</span>
             </button>
           );
         })}
@@ -325,6 +329,8 @@ function PageCardItem({
     <Link
       href={page.canonicalUrl}
       onClick={(event) => {
+        // Cmd, Ctrl and Shift click keep their meaning: open in a new tab or window.
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
         onPreview(page);
       }}
@@ -338,7 +344,7 @@ function PageCardItem({
 
       <div>
         <p className="text-[14px] font-semibold leading-snug tracking-tight text-slate-900">{page.title}</p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11.5px] text-slate-400">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11.5px] text-slate-500">
           {page.breadcrumb.map((crumb, i) => (
             <span key={i} className="flex items-center gap-1">
               {i > 0 && <span className="opacity-60">/</span>}
@@ -366,21 +372,26 @@ function PageCardItem({
   );
 }
 
+/** A native modal dialog, so the browser keeps focus inside it, closes it on Escape and puts focus back afterwards. */
 function PagePreview({ page, onClose }: { page: PageCard; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
-    }
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
+    if (dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+  }, []);
+  const close = () => dialogRef.current?.close();
+  const hasFiles = page.content.blocks.some((block) => block.type === 'file' || block.type === 'image');
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/20" role="dialog" aria-modal="true" aria-label={`Preview ${page.title}`}>
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      aria-labelledby="preview-title"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent backdrop:bg-slate-950/20"
+    >
       <button
         type="button"
         className="absolute inset-0 cursor-default"
-        onClick={onClose}
+        onClick={close}
         tabIndex={-1}
         aria-hidden="true"
       />
@@ -388,7 +399,7 @@ function PagePreview({ page, onClose }: { page: PageCard; onClose: () => void })
         <header className="flex min-h-16 items-center justify-between gap-4 border-b border-slate-200 px-4 sm:px-6">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-brand-600">Page preview</p>
-            <h2 className="truncate text-base font-semibold text-slate-950">{page.title}</h2>
+            <h2 id="preview-title" className="truncate text-base font-semibold text-slate-950">{page.title}</h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Link
@@ -400,7 +411,7 @@ function PagePreview({ page, onClose }: { page: PageCard; onClose: () => void })
             </Link>
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               autoFocus
               className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-950"
               aria-label="Close page preview"
@@ -411,14 +422,16 @@ function PagePreview({ page, onClose }: { page: PageCard; onClose: () => void })
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-8">
           <article className="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-            <h1 className="mb-8 text-3xl font-semibold tracking-tight text-slate-950">
-              {page.title}
-            </h1>
+            {hasFiles && (
+              <p className="mb-6 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                Files and pictures only open on the full page.
+              </p>
+            )}
             <PageBlocks content={page.content} files={{}} />
           </article>
         </div>
       </section>
-    </div>
+    </dialog>
   );
 }
 
@@ -497,8 +510,12 @@ function StudentTimetable({ items }: { items: readonly CalendarItem[] }) {
         <div>
           <p className="text-xs font-bold tracking-wide text-brand-600 uppercase">Lessons and deadlines</p>
           <h2 id="timetable-heading" className="mt-1 text-xl font-bold tracking-tight text-slate-950">
-            Your timetable
+            Example timetable
           </h2>
+          <p className="mt-1 max-w-prose text-sm text-slate-600">
+            These lessons are a sample, not your own. The school timetable is not connected yet. Your
+            deadlines below are real.
+          </p>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex rounded-lg border border-slate-200 bg-white p-1" aria-label="Timetable week">
@@ -523,7 +540,7 @@ function StudentTimetable({ items }: { items: readonly CalendarItem[] }) {
       <div
         className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
         role="region"
-        aria-label={`Week ${week} timetable, scrollable horizontally`}
+        aria-label={`Example week ${week} timetable, scrollable horizontally`}
         tabIndex={0}
       >
         <table className="w-full min-w-[1050px] table-fixed border-collapse text-left">
@@ -575,7 +592,7 @@ function StudentTimetable({ items }: { items: readonly CalendarItem[] }) {
           No deadlines are scheduled yet.
         </div>
       ) : (
-        <div className="mt-3 grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => {
             const href =
               item.kind === 'assignment'
@@ -585,7 +602,7 @@ function StudentTimetable({ items }: { items: readonly CalendarItem[] }) {
                   : '/calendar';
             const starts = new Date(item.at);
             return (
-              <Link key={`${item.kind}:${item.id}`} href={href} className="group bg-white p-5 hover:bg-brand-50/40">
+              <Link key={`${item.kind}:${item.id}`} href={href} className="group rounded-xl border border-slate-200 bg-white p-5 hover:bg-brand-50/40">
                 <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-500">
                   <span className="flex items-center gap-1.5">
                     <CalendarDays size={15} aria-hidden="true" />
@@ -708,7 +725,7 @@ function FloatingActionButton() {
             </span>
             <span className="flex flex-col">
               <span className="text-[12.5px] font-semibold text-slate-900">New page</span>
-              <span className="text-[10.5px] text-slate-400">Block editor</span>
+              <span className="text-[10.5px] text-slate-500">Block editor</span>
             </span>
           </Link>
         </div>
@@ -717,6 +734,7 @@ function FloatingActionButton() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Create"
+        aria-expanded={open}
         className="flex h-14 w-14 items-center justify-center rounded-full bg-[#254889] text-white shadow-[0_10px_24px_rgba(37,72,137,0.28)] transition hover:bg-[#1d386c] active:scale-95"
       >
         {open ? <X size={22} strokeWidth={2.4} /> : <Plus size={22} strokeWidth={2.4} />}
@@ -751,7 +769,7 @@ export default function Dashboard({
       for (const tag of card.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
     return [
-      { id: 'all', name: 'All pages', pageCount: cards.length },
+      { id: 'all', name: 'All tags', pageCount: cards.length },
       ...Array.from(counts, ([name, pageCount]) => ({ id: name, name, pageCount })).sort(
         (a, b) => a.name.localeCompare(b.name),
       ),
@@ -771,9 +789,9 @@ export default function Dashboard({
 
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pt-10 pb-32 sm:px-8">
         <div className="mb-6">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-950">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-950" suppressHydrationWarning>
             {currentUser
-              ? `Good afternoon, ${identity.name.split(' ')[0]}`
+              ? `${greeting()}, ${identity.name.split(' ')[0]}`
               : 'Welcome to Project M'}
           </h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">
@@ -786,7 +804,12 @@ export default function Dashboard({
         <TagRail tags={tags} activeTag={activeTag} onSelect={setActiveTag} />
 
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[14.5px] font-bold text-slate-900">Pages &amp; files</h2>
+          <h2 className="text-[14.5px] font-bold text-slate-900">Recently updated pages</h2>
+          {currentUser && (
+            <Link href="/resources" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
+              See all resources
+            </Link>
+          )}
         </div>
 
         {visiblePages.length === 0 ? (
@@ -796,7 +819,7 @@ export default function Dashboard({
             description={
               cards.length === 0
                 ? 'Published pages you can access will appear here once teachers start publishing content.'
-                : 'Try a different tag, or select "All pages" to see everything you have access to.'
+                : 'Try a different tag, or select "All tags". Older pages are under "See all resources".'
             }
           />
         ) : (

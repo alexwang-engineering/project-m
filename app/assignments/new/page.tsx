@@ -10,6 +10,8 @@ import {
 import { AssignmentEditor } from '@/components/assignments/AssignmentEditor';
 import type { Database } from '@/lib/database.types';
 
+export const metadata = { title: 'New assignment' };
+
 export default async function NewAssignmentPage() {
   const supabase = (await createServerClient()) as SupabaseClient<Database>;
   const { data } = await supabase.auth.getUser();

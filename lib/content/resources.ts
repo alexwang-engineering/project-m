@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
 import { labelsFromTag } from '@/lib/resource-metadata';
+import { RESOURCE_LIMIT } from '@/lib/resource-limit';
 
 type Client = SupabaseClient<Database>;
 
@@ -37,7 +38,7 @@ export async function listResources(
       )
       .neq('lifecycle', 'archived')
       .order('updated_at', { ascending: false })
-      .limit(100),
+      .limit(RESOURCE_LIMIT),
     client
       .from('quizzes')
       .select(
@@ -45,7 +46,7 @@ export async function listResources(
       )
       .is('archived_at', null)
       .order('created_at', { ascending: false })
-      .limit(100),
+      .limit(RESOURCE_LIMIT),
   ]);
   if (pageError) throw pageError;
   if (quizError) throw quizError;

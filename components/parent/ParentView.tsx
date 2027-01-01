@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { CalendarDays, Globe2, GraduationCap, Megaphone } from 'lucide-react';
 
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatDeadline, formatMoment } from '@/lib/relative-time';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
@@ -14,6 +14,7 @@ import type {
   PupilCalendarItem,
   PupilGrade,
 } from '@/lib/content/guardians';
+import { LinkedText } from '@/components/ui/LinkedText';
 
 export interface PupilData {
   readonly pupil: Pupil;
@@ -25,6 +26,12 @@ export interface PupilData {
 interface ParentViewProps {
   readonly pupilData: readonly PupilData[];
 }
+
+const ITEM_LABEL: Record<string, string> = {
+  assignment: 'Assignment due',
+  quiz: 'Quiz due',
+  event: 'Event',
+};
 
 function Section({
   icon,
@@ -54,7 +61,7 @@ function PupilPanel({ data }: { data: PupilData }) {
         title="Upcoming"
       >
         {data.calendar.length === 0 ? (
-          <p className="text-[12.5px] text-slate-400">Nothing upcoming.</p>
+          <p className="text-[12.5px] text-slate-500">Nothing upcoming.</p>
         ) : (
           <ul className="flex flex-col gap-2.5">
             {data.calendar.map((item) => (
@@ -62,11 +69,14 @@ function PupilPanel({ data }: { data: PupilData }) {
                 <p className="text-[12.5px] font-semibold text-slate-800">
                   {item.title}
                 </p>
+                <p className="text-[11.5px] font-semibold text-slate-600">
+                  {ITEM_LABEL[item.kind] ?? 'Event'}
+                </p>
                 <p
                   className="text-[11.5px] text-slate-500"
                   suppressHydrationWarning
                 >
-                  {formatRelativeTime(item.occursAt)}
+                  {formatDeadline(item.occursAt)}
                 </p>
               </li>
             ))}
@@ -79,7 +89,7 @@ function PupilPanel({ data }: { data: PupilData }) {
         title="Announcements"
       >
         {data.announcements.length === 0 ? (
-          <p className="text-[12.5px] text-slate-400">No announcements.</p>
+          <p className="text-[12.5px] text-slate-500">No announcements.</p>
         ) : (
           <ul className="flex flex-col gap-3">
             {data.announcements.map((a) => (
@@ -96,7 +106,15 @@ function PupilPanel({ data }: { data: PupilData }) {
                     {a.title}
                   </p>
                 </div>
-                <p className="mt-0.5 text-[12px] text-slate-600">{a.body}</p>
+                <p
+                  className="text-[11.5px] text-slate-500"
+                  suppressHydrationWarning
+                >
+                  {formatMoment(a.createdAt)}
+                </p>
+                <p className="mt-0.5 text-[12.5px] break-words whitespace-pre-wrap text-slate-600">
+                  <LinkedText text={a.body} />
+                </p>
               </li>
             ))}
           </ul>
@@ -108,7 +126,7 @@ function PupilPanel({ data }: { data: PupilData }) {
         title="Grades"
       >
         {data.grades.length === 0 ? (
-          <p className="text-[12.5px] text-slate-400">No grades yet.</p>
+          <p className="text-[12.5px] text-slate-500">No grades yet.</p>
         ) : (
           <ul className="flex flex-col gap-2.5">
             {data.grades.map((g) => (
@@ -143,7 +161,19 @@ export function ParentView({ pupilData }: ParentViewProps) {
   return (
     <div className="min-h-screen bg-[#f7f8fa]">
       <SkipToContentLink />
-      <SubPageHeader title="Parent view" />
+      <SubPageHeader
+        title="Parent view"
+        actions={
+          <form action="/auth/logout" method="post">
+            <button
+              type="submit"
+              className="rounded-lg border border-slate-200 px-3 py-2 text-[12.5px] font-semibold text-slate-700 hover:border-slate-300"
+            >
+              Sign out
+            </button>
+          </form>
+        }
+      />
 
       <main
         id="main-content"
@@ -165,6 +195,7 @@ export function ParentView({ pupilData }: ParentViewProps) {
                     key={d.pupil.id}
                     type="button"
                     onClick={() => setSelectedId(d.pupil.id)}
+                    aria-pressed={selected?.pupil.id === d.pupil.id}
                     className={`rounded-lg border px-3 py-1.5 text-[12.5px] font-semibold transition ${
                       selected?.pupil.id === d.pupil.id
                         ? 'border-brand-500 bg-brand-50 text-brand-700'

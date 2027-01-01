@@ -11,7 +11,7 @@ const quiz = {
   id: 'q1',
   kind: 'quiz',
   title: 'Atoms quiz',
-  snippet: null,
+  snippet: 'Protons and neutrons',
   href: '/quizzes/q1',
 };
 
@@ -34,6 +34,12 @@ describe('search box', () => {
       await screen.findByRole('link', { name: /Atoms quiz/ }),
     ).toHaveAttribute('href', '/quizzes/q1');
     expect(screen.getByRole('status')).toHaveTextContent('1 result');
+    expect(screen.getByText('Protons and neutrons')).toBeInTheDocument();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('link')).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveFocus();
   });
 
   it('does not show old results under new words', async () => {

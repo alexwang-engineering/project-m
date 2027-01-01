@@ -1,10 +1,15 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { CalendarDays, Globe2, Loader2, X } from 'lucide-react';
 
 import { cancelCalendarEventAction } from '@/app/actions/calendar';
-import { formatRelativeTime } from '@/lib/relative-time';
+import {
+  formatDay,
+  formatMoment,
+  formatRelativeTime,
+} from '@/lib/relative-time';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
@@ -56,8 +61,22 @@ function ItemRow({
           )}
         </div>
         <p className="mt-1.5 text-[14px] leading-snug font-semibold tracking-tight text-slate-900">
-          {item.title}
+          {item.kind === 'event' ? (
+            item.title
+          ) : (
+            <Link
+              href={`/${item.kind === 'quiz' ? 'quizzes' : 'assignments'}/${item.id}`}
+              className="hover:text-brand-600 underline decoration-slate-300 underline-offset-2"
+            >
+              {item.title}
+            </Link>
+          )}
         </p>
+        {item.description && (
+          <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-slate-600">
+            {item.description}
+          </p>
+        )}
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {item.tags.map((tag) => (
             <span
@@ -72,8 +91,9 @@ function ItemRow({
           className="mt-1.5 text-[12px] text-slate-500"
           suppressHydrationWarning
         >
-          {formatRelativeTime(item.at)}
-          {item.endsAt && ` – ${formatRelativeTime(item.endsAt)}`}
+          {formatMoment(item.at)}
+          {item.endsAt && ` – ${formatMoment(item.endsAt)}`} (
+          {formatRelativeTime(item.at)})
         </p>
       </div>
       {canManage && (
@@ -81,7 +101,7 @@ function ItemRow({
           type="button"
           onClick={onCancel}
           disabled={cancelling}
-          aria-label="Cancel event"
+          aria-label={`Cancel event ${item.title}`}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {cancelling ? (
@@ -109,7 +129,13 @@ export function CalendarView({
 
   const writableTagIds = new Set(writableTags.map((tag) => tag.id));
 
-  async function handleCancel(eventId: string) {
+  async function handleCancel(eventId: string, title: string) {
+    if (
+      !window.confirm(
+        `Cancel “${title}”? It disappears from everyone's calendar. This cannot be undone.`,
+      )
+    )
+      return;
     setCancellingId(eventId);
     setError(null);
     const result = await attempt(cancelCalendarEventAction({ eventId }));
@@ -137,7 +163,11 @@ export function CalendarView({
           <CreateEventForm writableTags={writableTags} isAdmin={isAdmin} />
         )}
 
-        {error && <p className="mb-4 text-[12.5px] text-red-600">{error}</p>}
+        {error && (
+          <p role="alert" className="mb-4 text-[12.5px] text-red-600">
+            {error}
+          </p>
+        )}
 
         {visibleItems.length === 0 ? (
           <EmptyState
@@ -146,24 +176,38 @@ export function CalendarView({
             description="Deadlines and events for your tags will appear here as they're scheduled."
           />
         ) : (
-          <div className="flex flex-col gap-3">
-            {visibleItems.map((item) => {
-              const canManage =
-                item.kind === 'event' &&
-                (item.createdBy === currentUserId ||
-                  isAdmin ||
-                  item.tags.some((tag) => writableTagIds.has(tag.id)));
-              return (
-                <ItemRow
-                  key={`${item.kind}:${item.id}`}
-                  item={item}
-                  canManage={canManage}
-                  cancelling={cancellingId === item.id}
-                  onCancel={() => handleCancel(item.id)}
-                />
-              );
-            })}
-          </div>
+          [...new Set(visibleItems.map((item) => formatDay(item.at)))].map(
+            (day) => (
+              <section key={day} className="mb-7">
+                <h2
+                  className="mb-2.5 text-[15px] font-bold text-slate-900"
+                  suppressHydrationWarning
+                >
+                  {day}
+                </h2>
+                <div className="flex flex-col gap-3">
+                  {visibleItems
+                    .filter((item) => formatDay(item.at) === day)
+                    .map((item) => {
+                      const canManage =
+                        item.kind === 'event' &&
+                        (item.createdBy === currentUserId ||
+                          isAdmin ||
+                          item.tags.some((tag) => writableTagIds.has(tag.id)));
+                      return (
+                        <ItemRow
+                          key={`${item.kind}:${item.id}`}
+                          item={item}
+                          canManage={canManage}
+                          cancelling={cancellingId === item.id}
+                          onCancel={() => handleCancel(item.id, item.title)}
+                        />
+                      );
+                    })}
+                </div>
+              </section>
+            ),
+          )
         )}
       </main>
     </div>

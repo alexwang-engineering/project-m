@@ -9,6 +9,8 @@ import {
 } from '@/lib/content/assignments';
 import { isSupabaseConfigured } from '@/lib/env';
 
+export const metadata = { title: 'Assignment' };
+
 interface AssignmentDetailPageProps {
   params: Promise<{ id: string }>;
 }

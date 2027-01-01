@@ -6,6 +6,8 @@ import { listWritableTags } from '@/lib/content/pages-editor';
 import { listResources } from '@/lib/content/resources';
 import { createServerClient } from '@/lib/supabase/server';
 
+export const metadata = { title: 'Resources' };
+
 export default async function ResourcesPage() {
   const client = await createServerClient();
   const user = await getCurrentUserSummary(client);

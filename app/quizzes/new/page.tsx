@@ -7,6 +7,8 @@ import { listBankItems } from '@/lib/content/question-bank';
 import { QuizEditor } from '@/components/quizzes/QuizEditor';
 import type { Database } from '@/lib/database.types';
 
+export const metadata = { title: 'New quiz' };
+
 export default async function NewQuizPage() {
   const supabase = (await createServerClient()) as SupabaseClient<Database>;
   const { data } = await supabase.auth.getUser();

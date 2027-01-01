@@ -5,6 +5,8 @@ import { getAssignmentStudentPreview } from '@/lib/content/assignments';
 import { createBlockFileDownloads } from '@/lib/files/service';
 import { createServerClient } from '@/lib/supabase/server';
 
+export const metadata = { title: 'Assignment preview' };
+
 export default async function AssignmentPreviewPage({
   params,
 }: {

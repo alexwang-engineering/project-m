@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { SearchBox } from '@/components/search/SearchBox';
 import { PrimaryNavigation } from '@/components/ui/PrimaryNavigation';
 
 interface SubPageHeaderProps {
@@ -9,6 +10,8 @@ interface SubPageHeaderProps {
   backHref?: string;
   backLabel?: string;
   title: ReactNode;
+  /** False when the page below has its own main heading. */
+  titleIsHeading?: boolean;
   badge?: ReactNode;
   actions?: ReactNode;
 }
@@ -18,11 +21,13 @@ export function SubPageHeader({
   backHref,
   backLabel,
   title,
+  titleIsHeading = true,
   badge,
   actions,
 }: SubPageHeaderProps) {
+  const Title = titleIsHeading ? 'h1' : 'p';
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur print:hidden">
       <div className="bg-brand-600 border-brand-700 border-b">
         <div className="mx-auto flex min-h-16 max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-8">
           <Link
@@ -33,11 +38,16 @@ export function SubPageHeader({
             <span className="text-brand-700 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base font-bold shadow-sm">
               M
             </span>
-            <span className="text-base font-semibold tracking-tight whitespace-nowrap text-white">
+            <span className="hidden text-base font-semibold tracking-tight whitespace-nowrap text-white sm:inline">
               Project M
             </span>
           </Link>
-          {backHref && <PrimaryNavigation />}
+          {backHref && (
+            <div className="flex min-w-0 items-center gap-2">
+              <PrimaryNavigation />
+              <SearchBox />
+            </div>
+          )}
         </div>
       </div>
 
@@ -55,9 +65,9 @@ export function SubPageHeader({
           {backHref && (
             <span className="h-5 w-px bg-slate-200" aria-hidden="true" />
           )}
-          <h1 className="truncate text-lg font-semibold tracking-tight text-slate-950">
+          <Title className="truncate text-lg font-semibold tracking-tight text-slate-950">
             {title}
-          </h1>
+          </Title>
           {badge}
         </div>
         {actions && (

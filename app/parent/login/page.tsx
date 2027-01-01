@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Loader2 } from 'lucide-react';
 
 import { createClient } from '@/lib/supabase/client';
@@ -12,15 +12,23 @@ export default function ParentLoginPage() {
   );
   const [message, setMessage] = useState('');
 
-  async function handleSubmit() {
+  async function handleSubmit(event: FormEvent) {
+    event.preventDefault();
     if (!email.trim()) return;
     setStatus('sending');
-    const { error } = await createClient().auth.signInWithOtp({
-      email: email.trim().toLowerCase(),
-      options: {
-        emailRedirectTo: `${window.location.origin}/auth/guardian-callback`,
-      },
-    });
+    const { error } = await createClient()
+      .auth.signInWithOtp({
+        email: email.trim().toLowerCase(),
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/guardian-callback`,
+        },
+      })
+      .catch(() => ({
+        error: {
+          message:
+            'The link could not be sent. Check your connection and try again.',
+        },
+      }));
     if (error) {
       setStatus('error');
       setMessage(error.message);
@@ -44,13 +52,28 @@ export default function ParentLoginPage() {
         </p>
 
         {status === 'sent' ? (
-          <p className="mt-5 rounded-lg bg-emerald-50 px-3 py-2.5 text-[13px] text-emerald-700">
-            Check your email for a sign-in link.
-          </p>
+          <div
+            role="status"
+            className="mt-5 rounded-lg bg-emerald-50 px-3 py-2.5 text-[13px] text-emerald-800"
+          >
+            <p>
+              We asked for a sign-in link for <strong>{email.trim()}</strong>.
+              It can take a few minutes, and may land in your junk mail.
+            </p>
+            <button
+              type="button"
+              onClick={() => setStatus('idle')}
+              className="mt-2 font-semibold underline"
+            >
+              Nothing arrived? Check the address or send it again
+            </button>
+          </div>
         ) : (
-          <div className="mt-5 flex flex-col gap-2.5">
+          <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-2.5">
             <input
               type="email"
+              required
+              autoComplete="email"
               aria-label="Your email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -58,8 +81,7 @@ export default function ParentLoginPage() {
               className="focus:border-brand-400 rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] text-slate-800 outline-none"
             />
             <button
-              type="button"
-              onClick={handleSubmit}
+              type="submit"
               disabled={status === 'sending' || !email.trim()}
               className="bg-brand-600 hover:bg-brand-700 flex h-9 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -69,9 +91,11 @@ export default function ParentLoginPage() {
               Send sign-in link
             </button>
             {status === 'error' && (
-              <p className="text-[12.5px] text-red-600">{message}</p>
+              <p role="alert" className="text-[12.5px] text-red-600">
+                {message}
+              </p>
             )}
-          </div>
+          </form>
         )}
       </div>
     </div>
