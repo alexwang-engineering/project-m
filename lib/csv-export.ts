@@ -1,6 +1,6 @@
 /**
  * A real RFC4180-shaped CSV writer with formula-injection mitigation
- * (OWASP): any cell whose value starts with =, +, -, or @ is prefixed with
+ * (OWASP): any cell whose value starts with =, +, -, @, a tab or a carriage return is prefixed with
  * a leading apostrophe, since a naive export of admin-entered or
  * MIS-synced free text could otherwise execute as a formula the moment a
  * school opens the file in Excel/Sheets. This is deliberately not the
@@ -10,7 +10,7 @@
  * free text with no such guarantee.
  */
 
-const FORMULA_PREFIX_CHARS = new Set(['=', '+', '-', '@']);
+const FORMULA_PREFIX_CHARS = new Set(['=', '+', '-', '@', '\t', '\r']);
 
 function escapeCell(value: string): string {
   const guarded = FORMULA_PREFIX_CHARS.has(value[0] ?? '')

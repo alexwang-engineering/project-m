@@ -10,6 +10,7 @@ import {
   type RosterRow,
 } from '@/lib/content/roster-csv';
 import type { RosterSyncReport } from '@/lib/content/roster-sync';
+import { attempt } from '@/lib/attempt';
 
 const fieldClass = 'text-[12.5px] text-slate-600';
 
@@ -71,7 +72,7 @@ export function RosterSyncPanel() {
   async function runSync(dryRun: boolean) {
     setBusy(dryRun ? 'preview' : 'apply');
     setError(null);
-    const result = await syncRosterAction(rows, dryRun);
+    const result = await attempt(syncRosterAction(rows, dryRun));
     setBusy(null);
     if (!result.ok) {
       setError(result.message);
@@ -114,6 +115,8 @@ export function RosterSyncPanel() {
           onChange={(e) => {
             const file = e.target.files?.[0];
             if (file) void handleFile(file);
+            // So that choosing the same file again, once fixed, is noticed.
+            e.target.value = '';
           }}
         />
         {fileName && (
@@ -136,7 +139,7 @@ export function RosterSyncPanel() {
               <button
                 type="button"
                 onClick={() => runSync(false)}
-                disabled={busy !== null}
+                disabled={busy !== null || parseErrors.length > 0}
                 className="bg-brand-600 hover:bg-brand-700 flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {busy === 'apply' && (
@@ -152,6 +155,11 @@ export function RosterSyncPanel() {
       {parseErrors.length > 0 && (
         <div className="mt-3">
           <ReportList title="File parse errors" items={parseErrors} empty="" />
+          <p className="mt-2 text-[12.5px] font-semibold text-amber-800">
+            Fix these lines and choose the file again before you apply it. The
+            sync treats anyone it cannot read as having left, and would disable
+            their account.
+          </p>
         </div>
       )}
       {error && <p className="mt-3 text-[12px] text-red-600">{error}</p>}

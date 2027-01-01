@@ -13,8 +13,8 @@ export default function GlobalError({
           Something went wrong
         </h1>
         <p className="mt-2 text-sm text-slate-600">
-          The page could not be loaded. Your work has not been intentionally
-          changed.
+          The page could not be loaded. Nothing was changed. This is often a
+          short connection problem, so try again in a moment.
         </p>
         <button
           type="button"
@@ -23,6 +23,14 @@ export default function GlobalError({
         >
           Try again
         </button>
+        {/* A full load on purpose: the router may be part of what failed. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a
+          href="/"
+          className="ml-3 inline-block rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700"
+        >
+          Go to dashboard
+        </a>
       </section>
     </main>
   );

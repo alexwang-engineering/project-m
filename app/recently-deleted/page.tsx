@@ -5,6 +5,8 @@ import { getCurrentUserSummary } from '@/lib/content/dashboard';
 import { listRecentlyDeleted } from '@/lib/content/recently-deleted';
 import { createServerClient } from '@/lib/supabase/server';
 
+export const metadata = { title: 'Recently deleted' };
+
 export default async function RecentlyDeletedPage() {
   const client = await createServerClient();
   const user = await getCurrentUserSummary(client);

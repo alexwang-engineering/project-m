@@ -7,6 +7,9 @@ import {
   getAssignmentDetail,
   type AssignmentDetail,
 } from '@/lib/content/assignments';
+import { isSupabaseConfigured } from '@/lib/env';
+
+export const metadata = { title: 'Assignment' };
 
 interface AssignmentDetailPageProps {
   params: Promise<{ id: string }>;
@@ -16,12 +19,9 @@ interface AssignmentDetailPageProps {
 async function loadAssignmentDetail(
   id: string,
 ): Promise<AssignmentDetail | null> {
-  try {
-    const supabase = await createServerClient();
-    return await getAssignmentDetail(supabase, id);
-  } catch {
-    return null;
-  }
+  if (!isSupabaseConfigured()) return null;
+  const supabase = await createServerClient();
+  return await getAssignmentDetail(supabase, id);
 }
 
 export default async function AssignmentDetailPage({

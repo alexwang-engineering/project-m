@@ -8,6 +8,8 @@ import { isInstitutionAdmin } from '@/lib/content/admin';
 import { QuestionBankView } from '@/components/question-bank/QuestionBankView';
 import type { Database } from '@/lib/database.types';
 
+export const metadata = { title: 'Question bank' };
+
 export default async function QuestionBankPage() {
   const supabase = (await createServerClient()) as SupabaseClient<Database>;
   const { data } = await supabase.auth.getUser();

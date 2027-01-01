@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 
 import { createCalendarEventAction } from '@/app/actions/calendar';
+import { attempt } from '@/lib/attempt';
+import { TagPicker } from '@/components/ui/TagPicker';
+import { isPast } from '@/lib/relative-time';
 
 interface EditorTag {
   readonly id: string;
@@ -16,7 +19,7 @@ interface CreateEventFormProps {
 }
 
 const fieldClass =
-  'rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12.5px] text-slate-800 outline-none focus:border-brand-400';
+  'max-w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12.5px] text-slate-800 outline-none focus:border-brand-400';
 
 export function CreateEventForm({
   writableTags,
@@ -32,9 +35,16 @@ export function CreateEventForm({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
+  const problem =
+    endsAt && startsAt && endsAt <= startsAt
+      ? 'The end must be after the start.'
+      : startsAt && isPast(startsAt)
+        ? 'The start is in the past.'
+        : null;
   const canSave =
     title.trim() !== '' &&
     startsAt !== '' &&
+    problem === null &&
     (broadcast || tagIds.size > 0) &&
     !saving;
 
@@ -42,14 +52,16 @@ export function CreateEventForm({
     setSaving(true);
     setError(null);
     setMessage(null);
-    const result = await createCalendarEventAction({
-      title: title.trim(),
-      description: description.trim() || undefined,
-      startsAt: new Date(startsAt).toISOString(),
-      endsAt: endsAt ? new Date(endsAt).toISOString() : null,
-      broadcast,
-      tagIds: broadcast ? [] : Array.from(tagIds),
-    });
+    const result = await attempt(
+      createCalendarEventAction({
+        title: title.trim(),
+        description: description.trim() || undefined,
+        startsAt: new Date(startsAt).toISOString(),
+        endsAt: endsAt ? new Date(endsAt).toISOString() : null,
+        broadcast,
+        tagIds: broadcast ? [] : Array.from(tagIds),
+      }),
+    );
     setSaving(false);
     if (!result.ok) {
       setError(result.message);
@@ -117,37 +129,11 @@ export function CreateEventForm({
         )}
 
         {!broadcast && (
-          <div className="flex flex-wrap gap-1.5">
-            {writableTags.length === 0 && (
-              <p className="text-[12px] text-slate-400">
-                You have no tags you can publish to.
-              </p>
-            )}
-            {writableTags.map((tag) => {
-              const active = tagIds.has(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() =>
-                    setTagIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(tag.id)) next.delete(tag.id);
-                      else next.add(tag.id);
-                      return next;
-                    })
-                  }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
-                    active
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
+          <TagPicker
+            tags={writableTags}
+            selected={tagIds}
+            onChange={setTagIds}
+          />
         )}
 
         <div>
@@ -166,9 +152,15 @@ export function CreateEventForm({
           </button>
         </div>
       </div>
-      {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
+      {(error ?? problem) && (
+        <p role="alert" className="mt-2 text-[12px] text-red-600">
+          {error ?? problem}
+        </p>
+      )}
       {message && (
-        <p className="mt-2 text-[12px] text-emerald-700">{message}</p>
+        <p role="status" className="mt-2 text-[12px] text-emerald-700">
+          {message}
+        </p>
       )}
     </div>
   );

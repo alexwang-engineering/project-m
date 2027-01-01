@@ -12,6 +12,7 @@ export interface StudentGradeRow {
   readonly id: string;
   readonly title: string;
   readonly scoreLabel: string;
+  readonly percent: number;
   readonly recordedAt: string;
 }
 
@@ -68,11 +69,18 @@ async function loadStudentRows(
         assignment_grades: NonNullable<typeof s.assignment_grades>;
       } => s.assignments !== null && s.assignment_grades !== null,
     )
+    // Newest first, so a resubmitted piece of work counts once, with its last mark.
+    .filter(
+      (s, index, all) =>
+        all.findIndex((other) => other.assignments.id === s.assignments.id) ===
+        index,
+    )
     .map((s) => ({
       kind: 'assignment' as const,
       id: s.assignments.id,
       title: s.assignments.title,
       scoreLabel: `${s.assignment_grades.grade}/100`,
+      percent: s.assignment_grades.grade,
       recordedAt: s.assignment_grades.graded_at,
     }));
 
@@ -106,6 +114,7 @@ async function loadStudentRows(
     id: a.quizzes.id,
     title: a.quizzes.title,
     scoreLabel: `${a.score}/${a.max_score}`,
+    percent: a.max_score > 0 ? Math.round((a.score / a.max_score) * 100) : 0,
     recordedAt: a.submitted_at,
   }));
 

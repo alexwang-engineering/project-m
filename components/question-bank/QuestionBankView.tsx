@@ -10,6 +10,7 @@ import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { CreateBankItemForm } from '@/components/question-bank/CreateBankItemForm';
 import type { BankItemSummary } from '@/lib/content/question-bank';
+import { attempt } from '@/lib/attempt';
 
 interface EditorTag {
   readonly id: string;
@@ -32,10 +33,16 @@ export function QuestionBankView({
   const [archivingId, setArchivingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function handleArchive(itemId: string) {
+  async function handleArchive(itemId: string, prompt: string) {
+    if (
+      !window.confirm(
+        `Archive “${prompt}”? You will not be able to add it to new quizzes.`,
+      )
+    )
+      return;
     setArchivingId(itemId);
     setError(null);
-    const result = await archiveBankItemAction({ itemId });
+    const result = await attempt(archiveBankItemAction({ itemId }));
     setArchivingId(null);
     if (!result.ok) {
       setError(result.message);
@@ -44,7 +51,16 @@ export function QuestionBankView({
     setArchivedIds((prev) => new Set(prev).add(itemId));
   }
 
-  const visibleItems = items.filter((item) => !archivedIds.has(item.id));
+  const [query, setQuery] = useState('');
+  const activeItems = items.filter((item) => !archivedIds.has(item.id));
+  const needle = query.trim().toLowerCase();
+  const visibleItems = activeItems.filter((item) =>
+    [
+      item.prompt,
+      ...item.choices.map((choice) => choice.label),
+      ...item.tags.map((tag) => tag.name),
+    ].some((text) => text.toLowerCase().includes(needle)),
+  );
 
   return (
     <div className="min-h-screen bg-[#f7f8fa]">
@@ -65,12 +81,34 @@ export function QuestionBankView({
           onCreated={() => router.refresh()}
         />
 
-        {error && <p className="mb-4 text-[12.5px] text-red-600">{error}</p>}
+        {error && (
+          <p role="alert" className="mb-4 text-[12.5px] text-red-600">
+            {error}
+          </p>
+        )}
 
-        {visibleItems.length === 0 ? (
+        {activeItems.length > 0 && (
+          <div className="mb-4">
+            <input
+              type="search"
+              aria-label="Search questions"
+              placeholder="Search questions, answers or tags"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              className="focus:border-brand-400 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] outline-none"
+            />
+            <p role="status" className="mt-2 text-[12.5px] text-slate-600">
+              {needle
+                ? `${visibleItems.length} of ${activeItems.length} questions`
+                : `${activeItems.length} ${activeItems.length === 1 ? 'question' : 'questions'}`}
+            </p>
+          </div>
+        )}
+
+        {activeItems.length === 0 ? (
           <EmptyState
             icon={<HelpCircle size={20} strokeWidth={2} />}
-            title="No bank items yet"
+            title="No questions yet"
             description="Create reusable multiple-choice questions here, then add them into any quiz on the same tags."
           />
         ) : (
@@ -112,9 +150,9 @@ export function QuestionBankView({
                 </div>
                 <button
                   type="button"
-                  onClick={() => handleArchive(item.id)}
+                  onClick={() => handleArchive(item.id, item.prompt)}
                   disabled={archivingId === item.id}
-                  aria-label="Archive bank item"
+                  aria-label={`Archive question ${item.prompt}`}
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {archivingId === item.id ? (

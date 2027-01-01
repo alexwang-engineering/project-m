@@ -8,6 +8,9 @@ type Client = SupabaseClient<Database>;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+const EXTENSION_WINDOW_DAYS = 90;
+const ASSIGNMENT_SCAN_LIMIT = 1000;
+
 export type CalendarItemKind = 'assignment' | 'quiz' | 'event';
 
 /**
@@ -24,6 +27,7 @@ export interface CalendarItem {
   readonly id: string;
   readonly kind: CalendarItemKind;
   readonly title: string;
+  readonly description?: string | null;
   readonly at: string;
   readonly endsAt: string | null;
   readonly isBroadcast: boolean;
@@ -39,25 +43,35 @@ export async function listUpcoming(
   const {
     data: { user },
   } = await client.auth.getUser();
+  const now = new Date();
+  const nowIso = now.toISOString();
+  // An extension can move a past deadline back into the future, so recently
+  // due assignments are read too and filtered once the extension is applied.
+  const extensionWindow = new Date(
+    now.getTime() - EXTENSION_WINDOW_DAYS * 24 * 60 * 60 * 1000,
+  ).toISOString();
   const [assignments, quizzes, events] = await Promise.all([
     client
       .from('assignments')
       .select(
         'id, title, due_at, assignment_exceptions(student_id, extended_due_at)',
       )
+      .neq('lifecycle', 'archived')
+      .or(`due_at.gte.${extensionWindow},due_at.is.null`)
       .order('due_at', { ascending: true })
-      .limit(limit),
+      .limit(ASSIGNMENT_SCAN_LIMIT),
     client
       .from('quizzes')
       .select('id, title, due_at')
-      .not('due_at', 'is', null)
+      .gte('due_at', nowIso)
       .order('due_at', { ascending: true })
       .limit(limit),
     client
       .from('calendar_events')
       .select(
-        'id, title, starts_at, ends_at, is_broadcast, created_by, calendar_event_tags(tag_id, tags!inner(tag_name))',
+        'id, title, description, starts_at, ends_at, is_broadcast, created_by, calendar_event_tags(tag_id, tags!inner(tag_name))',
       )
+      .or(`starts_at.gte.${nowIso},ends_at.gte.${nowIso}`)
       .order('starts_at', { ascending: true })
       .limit(limit),
   ]);
@@ -99,6 +113,7 @@ export async function listUpcoming(
       id: e.id,
       kind: 'event' as const,
       title: e.title,
+      description: e.description,
       at: e.starts_at,
       endsAt: e.ends_at,
       isBroadcast: e.is_broadcast,
@@ -111,7 +126,10 @@ export async function listUpcoming(
       createdBy: e.created_by,
     })),
   ];
-  return items.sort((x, y) => x.at.localeCompare(y.at)).slice(0, limit);
+  return items
+    .filter((item) => new Date(item.endsAt ?? item.at) >= now)
+    .sort((x, y) => x.at.localeCompare(y.at))
+    .slice(0, limit);
 }
 
 export type CreateCalendarEventResult =

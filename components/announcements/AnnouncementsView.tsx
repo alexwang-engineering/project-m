@@ -4,12 +4,14 @@ import { useState } from 'react';
 import { Globe2, Loader2, Megaphone, X } from 'lucide-react';
 
 import { cancelAnnouncementAction } from '@/app/actions/announcements';
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatDeadline } from '@/lib/relative-time';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { CreateAnnouncementForm } from '@/components/announcements/CreateAnnouncementForm';
 import type { Announcement } from '@/lib/content/announcements';
+import { attempt } from '@/lib/attempt';
+import { LinkedText } from '@/components/ui/LinkedText';
 
 interface EditorTag {
   readonly id: string;
@@ -36,7 +38,7 @@ function AnnouncementCard({
 }) {
   return (
     <div className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-[18px] shadow-sm">
-      <div>
+      <div className="min-w-0 break-words">
         <div className="flex items-center gap-2">
           {announcement.isBroadcast && (
             <span className="bg-brand-50 text-brand-700 flex items-center gap-1 rounded-md px-2 py-0.5 text-[10.5px] font-bold">
@@ -45,14 +47,14 @@ function AnnouncementCard({
             </span>
           )}
           <span className="text-[12px] text-slate-500" suppressHydrationWarning>
-            {formatRelativeTime(announcement.createdAt)}
+            {formatDeadline(announcement.createdAt)}
           </span>
         </div>
         <p className="mt-1.5 text-[14px] leading-snug font-semibold tracking-tight text-slate-900">
           {announcement.title}
         </p>
         <p className="mt-1 text-[13px] leading-relaxed whitespace-pre-wrap text-slate-600">
-          {announcement.body}
+          <LinkedText text={announcement.body} />
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
           {announcement.tags.map((tag) => (
@@ -70,7 +72,7 @@ function AnnouncementCard({
           type="button"
           onClick={onCancel}
           disabled={cancelling}
-          aria-label="Retract announcement"
+          aria-label={`Retract announcement ${announcement.title}`}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-60"
         >
           {cancelling ? (
@@ -98,10 +100,16 @@ export function AnnouncementsView({
 
   const writableTagIds = new Set(writableTags.map((tag) => tag.id));
 
-  async function handleCancel(announcementId: string) {
+  async function handleCancel(announcementId: string, title: string) {
+    if (
+      !window.confirm(
+        `Retract “${title}”? Nobody will see it any more. This cannot be undone.`,
+      )
+    )
+      return;
     setCancellingId(announcementId);
     setError(null);
-    const result = await cancelAnnouncementAction({ announcementId });
+    const result = await attempt(cancelAnnouncementAction({ announcementId }));
     setCancellingId(null);
     if (!result.ok) {
       setError(result.message);
@@ -129,7 +137,11 @@ export function AnnouncementsView({
           />
         )}
 
-        {error && <p className="mb-4 text-[12.5px] text-red-600">{error}</p>}
+        {error && (
+          <p role="alert" className="mb-4 text-[12.5px] text-red-600">
+            {error}
+          </p>
+        )}
 
         {visible.length === 0 ? (
           <EmptyState
@@ -150,7 +162,9 @@ export function AnnouncementsView({
                   announcement={announcement}
                   canManage={canManage}
                   cancelling={cancellingId === announcement.id}
-                  onCancel={() => handleCancel(announcement.id)}
+                  onCancel={() =>
+                    handleCancel(announcement.id, announcement.title)
+                  }
                 />
               );
             })}

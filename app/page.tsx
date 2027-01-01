@@ -8,11 +8,13 @@ import {
 import type { DashboardPage, DashboardUpdate } from '@/components/Dashboard';
 import { listAnnouncements } from '@/lib/content/announcements';
 import { listUpcoming, type CalendarItem } from '@/lib/content/calendar';
+import { isSupabaseConfigured } from '@/lib/env';
 
 /**
  * The dashboard shell must render even when Supabase isn't configured yet
- * (see README "Local development") — the page feed just fails closed to
- * empty rather than crashing the route.
+ * (see README "Local development") — the page feed is then empty.
+ * A failed load is an error: showing it as an empty, signed-out dashboard
+ * would tell people their work is gone.
  */
 async function loadDashboardData(): Promise<{
   pages: readonly DashboardPage[];
@@ -20,26 +22,24 @@ async function loadDashboardData(): Promise<{
   timetable: readonly CalendarItem[];
   currentUser: CurrentUserSummary | null;
 }> {
-  try {
-    const supabase = await createServerClient();
-    const currentUser = await getCurrentUserSummary(supabase);
-    if (!currentUser)
-      return { pages: [], updates: [], timetable: [], currentUser: null };
-    const [pages, announcements, timetable] = await Promise.all([
-      listDashboardPages(supabase),
-      listAnnouncements(supabase, 5),
-      currentUser.role === 'student' ? listUpcoming(supabase, 6) : [],
-    ]);
-    const updates = announcements.map((announcement) => ({
-      id: announcement.id,
-      title: announcement.title,
-      createdAt: announcement.createdAt,
-      tags: announcement.tags.map((tag) => tag.name),
-    }));
-    return { pages, updates, timetable, currentUser };
-  } catch {
+  if (!isSupabaseConfigured())
     return { pages: [], updates: [], timetable: [], currentUser: null };
-  }
+  const supabase = await createServerClient();
+  const currentUser = await getCurrentUserSummary(supabase);
+  if (!currentUser)
+    return { pages: [], updates: [], timetable: [], currentUser: null };
+  const [pages, announcements, timetable] = await Promise.all([
+    listDashboardPages(supabase),
+    listAnnouncements(supabase, 5),
+    currentUser.role === 'student' ? listUpcoming(supabase, 6) : [],
+  ]);
+  const updates = announcements.map((announcement) => ({
+    id: announcement.id,
+    title: announcement.title,
+    createdAt: announcement.createdAt,
+    tags: announcement.tags.map((tag) => tag.name),
+  }));
+  return { pages, updates, timetable, currentUser };
 }
 
 export default async function HomePage() {

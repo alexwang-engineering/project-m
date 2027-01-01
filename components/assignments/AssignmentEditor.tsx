@@ -11,6 +11,11 @@ import type {
   AssignableStudent,
   AttachableInstructionPage,
 } from '@/lib/content/assignments';
+import { attempt } from '@/lib/attempt';
+import { TagPicker } from '@/components/ui/TagPicker';
+import { FormProblems } from '@/components/ui/FormProblems';
+import { useLeaveWarning } from '@/lib/leave-warning';
+import { isPast } from '@/lib/relative-time';
 
 interface EditorTag {
   readonly id: string;
@@ -51,11 +56,19 @@ export function AssignmentEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSave =
-    title.trim() !== '' &&
-    tagIds.size > 0 &&
-    (!selectedOnly || studentIds.size > 0) &&
-    !saving;
+  const missing = [
+    ...(title.trim() ? [] : ['Give the assignment a title.']),
+    ...(tagIds.size > 0 ? [] : ['Choose who can see it.']),
+    ...(selectedOnly && studentIds.size === 0
+      ? ['Select at least one pupil.']
+      : []),
+    ...(dueAt && availableFrom && dueAt <= availableFrom
+      ? ['The due date must be after the date it becomes available.']
+      : []),
+    ...(dueAt && isPast(dueAt) ? ['The due date is in the past.'] : []),
+  ];
+  const canSave = missing.length === 0 && !saving;
+  useLeaveWarning(!saving && title.trim() !== '');
   const matchingStudents = assignableStudents.filter((student) =>
     student.tagIds.some((id) => tagIds.has(id)),
   );
@@ -66,20 +79,39 @@ export function AssignmentEditor({
     (page) => page.id === instructionsPageId,
   );
 
+  /** Instructions and pupils that the new tags do not cover would be refused, so they go. */
+  function changeTags(next: Set<string>) {
+    setTagIds(next);
+    if (selectedInstructionPage && !coversTags(selectedInstructionPage, next))
+      setInstructionsPageId('');
+    setStudentIds(
+      (selected) =>
+        new Set(
+          Array.from(selected).filter((studentId) =>
+            assignableStudents
+              .find((student) => student.id === studentId)
+              ?.tagIds.some((id) => next.has(id)),
+          ),
+        ),
+    );
+  }
+
   async function handleCreate() {
     setSaving(true);
     setError(null);
-    const result = await createAssignmentAction({
-      title: title.trim(),
-      dueAt: dueAt ? new Date(dueAt).toISOString() : null,
-      availableFrom: availableFrom
-        ? new Date(availableFrom).toISOString()
-        : null,
-      allowResubmission,
-      tagIds: Array.from(tagIds),
-      instructionsPageId: instructionsPageId || null,
-      selectedStudentIds: selectedOnly ? Array.from(studentIds) : null,
-    });
+    const result = await attempt(
+      createAssignmentAction({
+        title: title.trim(),
+        dueAt: dueAt ? new Date(dueAt).toISOString() : null,
+        availableFrom: availableFrom
+          ? new Date(availableFrom).toISOString()
+          : null,
+        allowResubmission,
+        tagIds: Array.from(tagIds),
+        instructionsPageId: instructionsPageId || null,
+        selectedStudentIds: selectedOnly ? Array.from(studentIds) : null,
+      }),
+    );
     if (!result.ok) {
       setError(result.message);
       setSaving(false);
@@ -97,11 +129,6 @@ export function AssignmentEditor({
         title="New assignment"
         actions={
           <>
-            {error && (
-              <p className="max-w-[280px] truncate text-[12px] text-red-600">
-                {error}
-              </p>
-            )}
             <button
               type="button"
               onClick={handleCreate}
@@ -120,6 +147,7 @@ export function AssignmentEditor({
         tabIndex={-1}
         className="mx-auto max-w-[760px] px-8 pt-9 pb-32"
       >
+        <FormProblems error={error} missing={missing} />
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <input
             aria-label="Assignment title"
@@ -204,53 +232,12 @@ export function AssignmentEditor({
               Only published pages available to every selected tag are shown.
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-            {writableTags.length === 0 && (
-              <p className="text-[12.5px] text-slate-400">
-                You have no tags you can publish to.
-              </p>
-            )}
-            {writableTags.map((tag) => {
-              const active = tagIds.has(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() =>
-                    setTagIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(tag.id)) next.delete(tag.id);
-                      else next.add(tag.id);
-                      const selectedPage = instructionPages.find(
-                        (page) => page.id === instructionsPageId,
-                      );
-                      if (selectedPage && !coversTags(selectedPage, next)) {
-                        setInstructionsPageId('');
-                      }
-                      setStudentIds(
-                        (selected) =>
-                          new Set(
-                            Array.from(selected).filter((studentId) =>
-                              assignableStudents
-                                .find((student) => student.id === studentId)
-                                ?.tagIds.some((id) => next.has(id)),
-                            ),
-                          ),
-                      );
-                      return next;
-                    })
-                  }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
-                    active
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
+          <TagPicker
+            tags={writableTags}
+            selected={tagIds}
+            onChange={changeTags}
+            className="border-t border-slate-100 pt-3"
+          />
           <fieldset className="border-t border-slate-100 pt-3">
             <legend className="text-[12.5px] font-medium text-slate-600">
               Audience

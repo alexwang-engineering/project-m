@@ -1,4 +1,5 @@
 import { getFileStatusAction } from '@/app/actions/files';
+import { attempt } from '@/lib/attempt';
 
 const POLL_INTERVAL_MS = 1500;
 const POLL_TIMEOUT_MS = 30000;
@@ -15,7 +16,7 @@ export async function waitForFileReady(
 ): Promise<{ ok: true } | { ok: false; message: string }> {
   const deadline = Date.now() + POLL_TIMEOUT_MS;
   for (;;) {
-    const status = await getFileStatusAction(fileId);
+    const status = await attempt(getFileStatusAction(fileId));
     if (!status.ok) return { ok: false, message: status.message };
     if (status.state === 'ready') return { ok: true };
     if (status.state === 'quarantined') {

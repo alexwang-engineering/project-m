@@ -3,10 +3,13 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
+import { byDue } from '@/lib/by-due';
 
 type Client = SupabaseClient<Database>;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** Newest first in the query, so old work drops off the end, never new work. */
+const LIST_LIMIT = 200;
 
 export interface QuizTag {
   readonly name: string;
@@ -35,11 +38,11 @@ export async function listQuizzes(
     .select(
       'id, title, due_at, quiz_tags(tags!inner(tag_name, display_name)), quiz_attempts(student_id)',
     )
-    .order('due_at', { ascending: true, nullsFirst: false })
-    .limit(24);
+    .order('due_at', { ascending: false, nullsFirst: true })
+    .limit(LIST_LIMIT);
   if (error) throw error;
 
-  return (data ?? []).map((quiz) => ({
+  const summaries = (data ?? []).map((quiz) => ({
     id: quiz.id,
     title: quiz.title,
     dueAt: quiz.due_at,
@@ -51,6 +54,7 @@ export async function listQuizzes(
       ? quiz.quiz_attempts.some((a) => a.student_id === user.id)
       : false,
   }));
+  return byDue(summaries, (quiz) => quiz.hasAttempted);
 }
 
 export interface QuizChoice {

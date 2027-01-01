@@ -7,13 +7,16 @@ import { CheckCircle2, Clock, FileUp, Loader2, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatDeadline, formatMoment, isPast } from '@/lib/relative-time';
 import { createClient } from '@/lib/supabase/client';
 import { beginFileUploadAction } from '@/app/actions/files';
 import { submitAssignmentAction } from '@/app/actions/assignments';
 import { sha256Hex } from '@/lib/files/client-hash';
 import { waitForFileReady } from '@/lib/files/poll-status';
 import type { AssignmentSummary } from '@/lib/content/assignments';
+import { attempt } from '@/lib/attempt';
+import { submissionProblem } from '@/lib/files/submission-check';
+import { Groups, type Group } from '@/components/ui/Groups';
 
 interface AssignmentsViewProps {
   assignments: readonly AssignmentSummary[];
@@ -25,6 +28,7 @@ type SubmissionStep =
 
 type SubmissionState =
   | { readonly status: 'idle' }
+  | { readonly status: 'refused'; readonly message: string }
   | { readonly status: 'selected'; readonly file: File }
   | {
       readonly status: 'working';
@@ -41,9 +45,43 @@ const STEP_LABEL: Record<SubmissionStep, string> = {
   recording: 'Recording submission…',
 };
 
-function isOverdue(dueAt: string | null): boolean {
-  return dueAt !== null && new Date(dueAt).getTime() < Date.now();
+/** What the server would accept work for: published, started, not closed and not past its deadline. */
+function isOpen(assignment: AssignmentSummary): boolean {
+  return (
+    assignment.lifecycle === 'published' &&
+    assignment.closedAt === null &&
+    (assignment.availableFrom === null || isPast(assignment.availableFrom)) &&
+    !isPast(assignment.dueAt)
+  );
 }
+
+function statusLabel(assignment: AssignmentSummary): string | null {
+  if (assignment.lifecycle === 'draft') return 'Draft';
+  if (assignment.lifecycle === 'archived') return 'Archived';
+  if (assignment.closedAt) return 'Closed';
+  return assignment.availableFrom && !isPast(assignment.availableFrom)
+    ? `Opens ${formatMoment(assignment.availableFrom)}`
+    : null;
+}
+
+const TEACHER_GROUPS: readonly Group<AssignmentSummary>[] = [
+  { title: 'Drafts', includes: (a) => a.lifecycle === 'draft' },
+  { title: 'Open', includes: isOpen },
+  {
+    title: 'Not open yet',
+    includes: (a) =>
+      a.lifecycle === 'published' &&
+      !a.closedAt &&
+      a.availableFrom !== null &&
+      !isPast(a.availableFrom),
+  },
+  { title: 'Finished', includes: () => true },
+];
+const STUDENT_GROUPS: readonly Group<AssignmentSummary>[] = [
+  { title: 'To do', includes: (a) => isOpen(a) && !a.hasSubmitted },
+  { title: 'Handed in', includes: (a) => a.hasSubmitted },
+  { title: 'Missed or closed', includes: () => true },
+];
 
 async function submitFile(
   assignmentId: string,
@@ -60,12 +98,14 @@ async function submitFile(
   if (!sha256)
     return { ok: false, message: 'Could not read this file.', step: 'hashing' };
 
-  const ticket = await beginFileUploadAction({
-    filename: file.name,
-    sizeBytes: file.size,
-    sha256,
-    mediaType,
-  });
+  const ticket = await attempt(
+    beginFileUploadAction({
+      filename: file.name,
+      sizeBytes: file.size,
+      sha256,
+      mediaType,
+    }),
+  );
   if (!ticket.ok)
     return { ok: false, message: ticket.message, step: 'starting' };
 
@@ -83,11 +123,13 @@ async function submitFile(
   if (!verified.ok)
     return { ok: false, message: verified.message, step: 'verifying' };
 
-  const submitted = await submitAssignmentAction({
-    assignmentId,
-    fileId: ticket.file.id,
-    note: note.trim() || undefined,
-  });
+  const submitted = await attempt(
+    submitAssignmentAction({
+      assignmentId,
+      fileId: ticket.file.id,
+      note: note.trim() || undefined,
+    }),
+  );
   if (!submitted.ok)
     return { ok: false, message: submitted.message, step: 'recording' };
 
@@ -111,9 +153,10 @@ function AssignmentCard({
   onNoteChange: (note: string) => void;
   onSubmit: () => void;
 }) {
-  const overdue = isOverdue(assignment.dueAt);
+  const overdue = isPast(assignment.dueAt);
   const canSubmit =
     viewerCanSubmit &&
+    isOpen(assignment) &&
     (!assignment.hasSubmitted || assignment.allowResubmission);
   const working = state.status === 'working';
 
@@ -140,6 +183,14 @@ function AssignmentCard({
             ))}
           </div>
         </div>
+        {statusLabel(assignment) && (
+          <span
+            className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+            suppressHydrationWarning
+          >
+            {statusLabel(assignment)}
+          </span>
+        )}
         {assignment.hasSubmitted && (
           <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
             <CheckCircle2 size={13} strokeWidth={2.4} />
@@ -153,13 +204,13 @@ function AssignmentCard({
         {assignment.dueAt ? (
           <span
             className={
-              overdue && !assignment.hasSubmitted
+              overdue && viewerCanSubmit && !assignment.hasSubmitted
                 ? 'font-semibold text-[#c2483a]'
                 : ''
             }
             suppressHydrationWarning
           >
-            Due {formatRelativeTime(assignment.dueAt)}
+            Due {formatDeadline(assignment.dueAt)}
           </span>
         ) : (
           <span>No deadline</span>
@@ -175,6 +226,12 @@ function AssignmentCard({
         </Link>
       )}
 
+      {viewerCanSubmit && !assignment.hasSubmitted && !isOpen(assignment) && (
+        <p className="text-[12px] text-slate-600">
+          This no longer takes work. Ask your teacher if you need more time.
+        </p>
+      )}
+
       {canSubmit && (
         <div className="mt-1 flex flex-col gap-2 border-t border-slate-200 pt-3">
           <textarea
@@ -187,21 +244,27 @@ function AssignmentCard({
             placeholder="Add a note for your teacher (optional)"
             className="focus:border-brand-400 resize-none rounded-xl border border-slate-200 px-3 py-2 text-[12.5px] text-slate-700 outline-none placeholder:text-slate-400 disabled:opacity-60"
           />
-          <label className="hover:border-brand-500 hover:text-brand-600 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-medium text-slate-600 transition">
+          <label className="focus-within:outline-brand-600 hover:border-brand-500 hover:text-brand-600 relative flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-medium text-slate-600 transition focus-within:outline-2 focus-within:outline-offset-2">
             <FileUp size={15} strokeWidth={2} />
-            {state.status === 'idle' ? 'Choose a file' : state.file.name}
+            {'file' in state ? state.file.name : 'Choose a file'}
             <input
               type="file"
               accept=".pdf,.mpx,application/pdf,application/zip"
-              className="hidden"
+              className="sr-only"
               disabled={working}
-              onChange={(event) =>
-                onSelectFile(event.target.files?.[0] ?? null)
-              }
+              onChange={(event) => {
+                onSelectFile(event.target.files?.[0] ?? null);
+                // So that the same file, once corrected, can be chosen again.
+                event.target.value = '';
+              }}
             />
           </label>
 
-          {state.status !== 'idle' && (
+          <p className="text-[11.5px] text-slate-500">
+            PDF or MPX, up to 25 MB.
+          </p>
+
+          {'file' in state && (
             <button
               type="button"
               onClick={onSubmit}
@@ -225,8 +288,10 @@ function AssignmentCard({
             </button>
           )}
 
-          {state.status === 'error' && (
-            <p className="text-[11.5px] text-[#c2483a]">{state.message}</p>
+          {'message' in state && (
+            <p role="alert" className="text-[12px] text-[#c2483a]">
+              {state.message}
+            </p>
           )}
         </div>
       )}
@@ -247,9 +312,14 @@ export default function AssignmentsView({
   }
 
   function handleSelectFile(assignmentId: string, file: File | null) {
+    const problem = file && submissionProblem(file);
     setStates((prev) => ({
       ...prev,
-      [assignmentId]: file ? { status: 'selected', file } : { status: 'idle' },
+      [assignmentId]: problem
+        ? { status: 'refused', message: problem }
+        : file
+          ? { status: 'selected', file }
+          : { status: 'idle' },
     }));
   }
 
@@ -310,15 +380,36 @@ export default function AssignmentsView({
         tabIndex={-1}
         className="mx-auto max-w-[900px] px-8 pt-9 pb-24"
       >
+        <p
+          role="status"
+          className={
+            completed.size > 0
+              ? 'mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-[13px] font-semibold text-emerald-800'
+              : 'sr-only'
+          }
+        >
+          {completed.size > 0 &&
+            `Handed in: ${assignments
+              .filter((assignment) => completed.has(assignment.id))
+              .map((assignment) => assignment.title)
+              .join(', ')}`}
+        </p>
         {displayAssignments.length === 0 ? (
           <EmptyState
             icon={<FileUp size={20} strokeWidth={2} />}
             title="No assignments yet"
-            description="Assignments you're set will appear here once a teacher publishes one to your tags."
+            description={
+              canCreate
+                ? 'Create one with New assignment. Pupils see it once you publish it.'
+                : "Assignments you're set will appear here once a teacher publishes one to your tags."
+            }
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {displayAssignments.map((assignment) => (
+          <Groups
+            items={displayAssignments}
+            groups={canCreate ? TEACHER_GROUPS : STUDENT_GROUPS}
+          >
+            {(assignment) => (
               <AssignmentCard
                 key={assignment.id}
                 assignment={assignment}
@@ -334,8 +425,8 @@ export default function AssignmentsView({
                 }
                 onSubmit={() => handleSubmit(assignment.id)}
               />
-            ))}
-          </div>
+            )}
+          </Groups>
         )}
       </main>
     </div>

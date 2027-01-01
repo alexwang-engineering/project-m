@@ -4,6 +4,9 @@ import { useState } from 'react';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 
 import { createBankItemAction } from '@/app/actions/question-bank';
+import { CHOICE_IDS, nextChoiceId } from '@/lib/choice-ids';
+import { attempt } from '@/lib/attempt';
+import { TagPicker } from '@/components/ui/TagPicker';
 
 interface EditorTag {
   readonly id: string;
@@ -20,7 +23,6 @@ interface ChoiceDraft {
   label: string;
 }
 
-const CHOICE_IDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const fieldClass =
   'rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12.5px] text-slate-800 outline-none focus:border-brand-400';
 
@@ -41,18 +43,21 @@ export function CreateBankItemForm({
   const canSave =
     prompt.trim() !== '' &&
     choices.every((c) => c.label.trim() !== '') &&
+    correctChoiceId !== '' &&
     tagIds.size > 0 &&
     !saving;
 
   async function handleCreate() {
     setSaving(true);
     setError(null);
-    const result = await createBankItemAction({
-      prompt: prompt.trim(),
-      choices: choices.map((c) => ({ id: c.id, label: c.label.trim() })),
-      correctChoiceId,
-      tagIds: Array.from(tagIds),
-    });
+    const result = await attempt(
+      createBankItemAction({
+        prompt: prompt.trim(),
+        choices: choices.map((c) => ({ id: c.id, label: c.label.trim() })),
+        correctChoiceId,
+        tagIds: Array.from(tagIds),
+      }),
+    );
     setSaving(false);
     if (!result.ok) {
       setError(result.message);
@@ -110,8 +115,8 @@ export function CreateBankItemForm({
                 onClick={() =>
                   setChoices((prev) => {
                     const next = prev.filter((c) => c.id !== choice.id);
-                    if (correctChoiceId === choice.id)
-                      setCorrectChoiceId(next[0]?.id ?? 'a');
+                    // Never pick another answer silently: the teacher marks it.
+                    if (correctChoiceId === choice.id) setCorrectChoiceId('');
                     return next;
                   })
                 }
@@ -127,7 +132,7 @@ export function CreateBankItemForm({
             type="button"
             onClick={() =>
               setChoices((prev) => {
-                const nextId = CHOICE_IDS[prev.length];
+                const nextId = nextChoiceId(prev);
                 return nextId ? [...prev, { id: nextId, label: '' }] : prev;
               })
             }
@@ -138,37 +143,12 @@ export function CreateBankItemForm({
           </button>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-          {writableTags.length === 0 && (
-            <p className="text-[12px] text-slate-400">
-              You have no tags you can publish to.
-            </p>
-          )}
-          {writableTags.map((tag) => {
-            const active = tagIds.has(tag.id);
-            return (
-              <button
-                key={tag.id}
-                type="button"
-                onClick={() =>
-                  setTagIds((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(tag.id)) next.delete(tag.id);
-                    else next.add(tag.id);
-                    return next;
-                  })
-                }
-                className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
-                  active
-                    ? 'border-brand-500 bg-brand-50 text-brand-700'
-                    : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
-                }`}
-              >
-                {tag.name}
-              </button>
-            );
-          })}
-        </div>
+        <TagPicker
+          tags={writableTags}
+          selected={tagIds}
+          onChange={setTagIds}
+          className="border-t border-slate-100 pt-3"
+        />
 
         <div>
           <button
@@ -186,7 +166,16 @@ export function CreateBankItemForm({
           </button>
         </div>
       </div>
-      {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
+      {correctChoiceId === '' && (
+        <p role="status" className="mt-2 text-[12px] text-amber-800">
+          You removed the correct answer. Mark another one.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-2 text-[12px] text-red-600">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

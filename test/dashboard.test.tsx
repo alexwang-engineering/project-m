@@ -94,7 +94,7 @@ describe('Dashboard', () => {
       />,
     );
 
-    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute(
+    expect(screen.getAllByRole('link', { name: 'Admin' })[0]).toHaveAttribute(
       'href',
       '/admin',
     );
@@ -121,5 +121,50 @@ describe('Dashboard', () => {
     expect(
       await view.findByRole('link', { name: /Bring your calculator/ }),
     ).toHaveAttribute('href', '/announcements');
+  });
+
+  it('closes a menu with Escape and puts focus back on its button', () => {
+    render(
+      <Dashboard pages={SAMPLE_PAGES} updates={[]} currentUser={SAMPLE_USER} />,
+    );
+    const bell = screen.getByRole('button', { name: 'Notifications' });
+    expect(bell).toHaveAttribute('aria-expanded', 'false');
+    bell.focus();
+    fireEvent.click(bell);
+    expect(screen.getByText('No new tag updates.')).toBeInTheDocument();
+    expect(bell).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(bell, { key: 'Escape' });
+    expect(screen.queryByText('No new tag updates.')).not.toBeInTheDocument();
+    expect(bell).toHaveFocus();
+  });
+
+  it('tells a student that the built-in timetable is only an example', () => {
+    render(
+      <Dashboard
+        pages={[]}
+        updates={[]}
+        currentUser={{ email: 'a@school.test', role: 'student' }}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Example timetable' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/not your own/)).toBeInTheDocument();
+  });
+
+  it('says the feed is only the recent pages, and links to the rest', () => {
+    render(
+      <Dashboard pages={SAMPLE_PAGES} updates={[]} currentUser={SAMPLE_USER} />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Recently updated pages' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'See all resources' }),
+    ).toHaveAttribute('href', '/resources');
+    expect(screen.getByRole('button', { name: /All tags/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });

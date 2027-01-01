@@ -5,7 +5,9 @@
 // clicked from. This resolver always trusts `pages.canonical_url` in the
 // database over the request path, and redirects when they disagree.
 
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
+import { cache } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createServerClient } from '@/lib/supabase/server';
 import { PageRenderer } from '@/components/page-renderer';
@@ -18,14 +20,34 @@ interface RouteParams {
   params: Promise<{ slug: string[] }>;
 }
 
+/** Looked up once per request, for both the browser tab title and the page. */
+const resolve = cache(async (path: string, lastSegment: string) =>
+  resolvePage(
+    (await createServerClient()) as SupabaseClient<Database>,
+    path,
+    lastSegment,
+  ),
+);
+
+export async function generateMetadata({
+  params,
+}: RouteParams): Promise<Metadata> {
+  const { slug } = await params;
+  const path = canonicalPathFromSegments(slug);
+  const lastSegment = slug.at(-1);
+  if (!path || !lastSegment) return {};
+  const resolution = await resolve(path, lastSegment);
+  return resolution.kind === 'page' ? { title: resolution.page.title } : {};
+}
+
 export default async function CanonicalPage({ params }: RouteParams) {
   const { slug } = await params;
   const requestedPath = canonicalPathFromSegments(slug);
   if (!requestedPath) notFound();
-  const supabase = (await createServerClient()) as SupabaseClient<Database>;
   const lastSegment = slug.at(-1);
   if (!lastSegment) notFound();
-  const resolution = await resolvePage(supabase, requestedPath, lastSegment);
+  const resolution = await resolve(requestedPath, lastSegment);
+  const supabase = (await createServerClient()) as SupabaseClient<Database>;
   if (resolution.kind === 'page') {
     const { id, title, content } = resolution.page;
     const [files, { data: userData }] = await Promise.all([
@@ -44,6 +66,7 @@ export default async function CanonicalPage({ params }: RouteParams) {
         page={{ id, title, content }}
         files={files}
         editHref={editHref}
+        signedIn={userData.user !== null}
       />
     );
   }

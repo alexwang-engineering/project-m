@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 
 import { createAnnouncementAction } from '@/app/actions/announcements';
+import { attempt } from '@/lib/attempt';
+import { TagPicker } from '@/components/ui/TagPicker';
 
 interface EditorTag {
   readonly id: string;
@@ -14,6 +16,9 @@ interface CreateAnnouncementFormProps {
   readonly writableTags: readonly EditorTag[];
   readonly isAdmin: boolean;
 }
+
+/** What the server accepts. */
+const BODY_LIMIT = 4000;
 
 const fieldClass =
   'rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12.5px] text-slate-800 outline-none focus:border-brand-400';
@@ -40,12 +45,14 @@ export function CreateAnnouncementForm({
     setSaving(true);
     setError(null);
     setMessage(null);
-    const result = await createAnnouncementAction({
-      title: title.trim(),
-      body: body.trim(),
-      broadcast,
-      tagIds: broadcast ? [] : Array.from(tagIds),
-    });
+    const result = await attempt(
+      createAnnouncementAction({
+        title: title.trim(),
+        body: body.trim(),
+        broadcast,
+        tagIds: broadcast ? [] : Array.from(tagIds),
+      }),
+    );
     setSaving(false);
     if (!result.ok) {
       setError(result.message);
@@ -69,6 +76,7 @@ export function CreateAnnouncementForm({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Announcement title"
+          maxLength={240}
           className={`${fieldClass} w-full`}
         />
         <textarea
@@ -77,8 +85,14 @@ export function CreateAnnouncementForm({
           onChange={(e) => setBody(e.target.value)}
           placeholder="What do you want to say?"
           rows={3}
+          maxLength={BODY_LIMIT}
           className={`${fieldClass} w-full resize-y`}
         />
+        {body.length > BODY_LIMIT * 0.8 && (
+          <p role="status" className="text-[12px] text-slate-600">
+            {BODY_LIMIT - body.length} characters left.
+          </p>
+        )}
 
         {isAdmin && (
           <label className="flex items-center gap-2 text-[12.5px] font-medium text-slate-600">
@@ -95,37 +109,11 @@ export function CreateAnnouncementForm({
         )}
 
         {!broadcast && (
-          <div className="flex flex-wrap gap-1.5">
-            {writableTags.length === 0 && (
-              <p className="text-[12px] text-slate-400">
-                You have no tags you can publish to.
-              </p>
-            )}
-            {writableTags.map((tag) => {
-              const active = tagIds.has(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() =>
-                    setTagIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(tag.id)) next.delete(tag.id);
-                      else next.add(tag.id);
-                      return next;
-                    })
-                  }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
-                    active
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
+          <TagPicker
+            tags={writableTags}
+            selected={tagIds}
+            onChange={setTagIds}
+          />
         )}
 
         <div>
@@ -144,9 +132,15 @@ export function CreateAnnouncementForm({
           </button>
         </div>
       </div>
-      {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-[12px] text-red-600">
+          {error}
+        </p>
+      )}
       {message && (
-        <p className="mt-2 text-[12px] text-emerald-700">{message}</p>
+        <p role="status" className="mt-2 text-[12px] text-emerald-700">
+          {message}
+        </p>
       )}
     </div>
   );

@@ -19,6 +19,7 @@ import { sha256Hex } from '@/lib/files/client-hash';
 import { waitForFileReady } from '@/lib/files/poll-status';
 import { RichTextField } from '@/components/pages/RichTextField';
 import type { BlockDraft } from '@/components/pages/block-draft';
+import { attempt } from '@/lib/attempt';
 
 interface BlockEditorProps {
   block: BlockDraft;
@@ -49,12 +50,14 @@ async function uploadFile(
   const sha256 = await sha256Hex(file).catch(() => null);
   if (!sha256) return { ok: false, message: 'Could not read this file.' };
 
-  const ticket = await beginFileUploadAction({
-    filename: file.name,
-    sizeBytes: file.size,
-    sha256,
-    mediaType,
-  });
+  const ticket = await attempt(
+    beginFileUploadAction({
+      filename: file.name,
+      sizeBytes: file.size,
+      sha256,
+      mediaType,
+    }),
+  );
   if (!ticket.ok) return { ok: false, message: ticket.message };
 
   const { error: uploadError } = await createClient()
@@ -68,10 +71,12 @@ async function uploadFile(
   const verified = await waitForFileReady(ticket.file.id);
   if (!verified.ok) return { ok: false, message: verified.message };
 
-  const attached = await attachFileToPageAction({
-    pageId,
-    fileId: ticket.file.id,
-  });
+  const attached = await attempt(
+    attachFileToPageAction({
+      pageId,
+      fileId: ticket.file.id,
+    }),
+  );
   if (!attached.ok) return { ok: false, message: attached.message };
 
   return { ok: true, fileId: ticket.file.id };
@@ -91,13 +96,13 @@ function BlockShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="group relative rounded-xl border border-slate-200 bg-slate-50/60 p-3">
-      <div className="mb-2 flex items-center justify-end gap-1 opacity-0 transition group-hover:opacity-100">
+    <div className="relative rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+      <div className="mb-2 flex items-center justify-end gap-1">
         <button
           type="button"
           disabled={!canMoveUp}
           onClick={() => onMove(-1)}
-          className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30"
+          className="flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-slate-700 disabled:opacity-30"
           aria-label="Move up"
         >
           <ArrowUp size={13} strokeWidth={2.4} />
@@ -106,7 +111,7 @@ function BlockShell({
           type="button"
           disabled={!canMoveDown}
           onClick={() => onMove(1)}
-          className="flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-white hover:text-slate-700 disabled:opacity-30"
+          className="flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-white hover:text-slate-700 disabled:opacity-30"
           aria-label="Move down"
         >
           <ArrowDown size={13} strokeWidth={2.4} />
@@ -459,7 +464,7 @@ export function BlockEditor({
               }
               className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-50"
             >
-              Remove row
+              Remove last row
             </button>
             <button
               type="button"
@@ -487,7 +492,7 @@ export function BlockEditor({
               }
               className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 disabled:opacity-50"
             >
-              Remove column
+              Remove last column
             </button>
           </div>
         </div>,
@@ -533,7 +538,7 @@ export function BlockEditor({
           </p>
         ) : (
           <div className="flex flex-col gap-2">
-            <label className="hover:border-brand-400 hover:text-brand-700 flex h-10 w-fit cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 text-[12.5px] font-medium text-slate-600">
+            <label className="focus-within:outline-brand-600 hover:border-brand-400 hover:text-brand-700 relative flex h-10 w-fit cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 text-[12.5px] font-medium text-slate-600 focus-within:outline-2 focus-within:outline-offset-2">
               <FileUp size={14} strokeWidth={2} />
               {block.uploading
                 ? 'Uploading...'
@@ -543,10 +548,11 @@ export function BlockEditor({
               <input
                 type="file"
                 accept=".pdf,.mpx,application/pdf,application/zip"
-                className="hidden"
+                className="sr-only"
                 disabled={block.uploading}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
+                  e.target.value = '';
                   if (!file) return;
                   setError(null);
                   onChange({ ...block, uploading: true });
@@ -554,16 +560,19 @@ export function BlockEditor({
                     ? 'application/pdf'
                     : 'application/zip';
                   const result = await uploadFile(file, mediaType, pageId);
+                  // What was typed during the upload is in the newest block.
+                  const latest = blockRef.current;
+                  if (latest.type !== 'file') return;
                   if (result.ok) {
-                    onChange({
-                      ...block,
+                    onChangeRef.current({
+                      ...latest,
                       uploading: false,
                       fileId: result.fileId,
-                      label: block.label || file.name,
+                      label: latest.label || file.name,
                     });
                   } else {
                     setError(result.message);
-                    onChange({ ...block, uploading: false });
+                    onChangeRef.current({ ...latest, uploading: false });
                   }
                 }}
               />
@@ -595,7 +604,7 @@ export function BlockEditor({
                 className="max-h-48 rounded-lg border border-slate-200 object-contain"
               />
             )}
-            <label className="hover:border-brand-400 hover:text-brand-700 flex h-10 w-fit cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 text-[12.5px] font-medium text-slate-600">
+            <label className="focus-within:outline-brand-600 hover:border-brand-400 hover:text-brand-700 relative flex h-10 w-fit cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 text-[12.5px] font-medium text-slate-600 focus-within:outline-2 focus-within:outline-offset-2">
               {block.uploading ? (
                 <Loader2 size={14} className="animate-spin" />
               ) : (
@@ -609,10 +618,11 @@ export function BlockEditor({
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                className="hidden"
+                className="sr-only"
                 disabled={block.uploading}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
+                  e.target.value = '';
                   if (!file) return;
                   setError(null);
                   const previewUrl = URL.createObjectURL(file);
@@ -632,16 +642,22 @@ export function BlockEditor({
                     return;
                   }
                   const result = await uploadFile(file, mediaType, pageId);
+                  const latest = blockRef.current;
+                  if (latest.type !== 'image') return;
                   if (result.ok) {
-                    onChange({
-                      ...block,
+                    onChangeRef.current({
+                      ...latest,
                       uploading: false,
                       fileId: result.fileId,
                       previewUrl,
                     });
                   } else {
                     setError(result.message);
-                    onChange({ ...block, uploading: false, previewUrl });
+                    onChangeRef.current({
+                      ...latest,
+                      uploading: false,
+                      previewUrl,
+                    });
                   }
                 }}
               />

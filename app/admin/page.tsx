@@ -13,6 +13,8 @@ import { isInstitutionAdmin, listTags, listUsers } from '@/lib/content/admin';
 import { listGuardianLinks } from '@/lib/content/guardians';
 import type { Database } from '@/lib/database.types';
 
+export const metadata = { title: 'Admin' };
+
 export default async function AdminPage() {
   const supabase = (await createServerClient()) as SupabaseClient<Database>;
   const { data } = await supabase.auth.getUser();

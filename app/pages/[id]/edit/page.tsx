@@ -9,6 +9,8 @@ import type { BlockDraft } from '@/components/pages/block-draft';
 import type { EditorBlock } from '@/lib/content/schema';
 import type { Database } from '@/lib/database.types';
 
+export const metadata = { title: 'Edit page' };
+
 interface RouteParams {
   params: Promise<{ id: string }>;
 }
