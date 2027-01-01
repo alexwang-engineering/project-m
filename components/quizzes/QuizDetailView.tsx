@@ -11,13 +11,14 @@ import { submitQuizAttemptAction } from '@/app/actions/quizzes';
 import type { QuizDetail } from '@/lib/content/quizzes';
 import { attempt } from '@/lib/attempt';
 import { useLeaveWarning } from '@/lib/leave-warning';
+import { summariseAttempts } from '@/lib/quiz-results';
 
 interface QuizDetailViewProps {
   quiz: QuizDetail;
 }
 
-function AttemptsList({ attempts }: { attempts: QuizDetail['attempts'] }) {
-  if (attempts.length === 0) {
+function AttemptsList({ quiz }: { quiz: QuizDetail }) {
+  if (quiz.attempts.length === 0) {
     return (
       <EmptyState
         icon={<CheckCircle2 size={20} strokeWidth={2} />}
@@ -26,26 +27,37 @@ function AttemptsList({ attempts }: { attempts: QuizDetail['attempts'] }) {
       />
     );
   }
+  const { pupils, average } = summariseAttempts(
+    quiz.attempts,
+    quiz.gradebookPolicy,
+  );
   return (
     <div className="flex flex-col gap-2.5">
-      {attempts.map((attempt) => (
+      <p className="text-[13px] text-slate-600">
+        {pupils.length} {pupils.length === 1 ? 'pupil has' : 'pupils have'}{' '}
+        taken it. Class average {average}%, counting each {quiz.gradebookPolicy}{' '}
+        attempt.
+      </p>
+      {pupils.map(({ pupil, counted, attempts }) => (
         <div
-          key={attempt.id}
+          key={pupil}
           className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white p-4"
         >
           <div className="min-w-0">
             <p className="truncate text-[13.5px] font-semibold text-slate-900">
-              {attempt.studentEmail ?? 'Unknown student'}
+              {pupil}
             </p>
             <p
               className="text-[11.5px] text-slate-500"
               suppressHydrationWarning
             >
-              Submitted {formatDeadline(attempt.submittedAt)}
+              Submitted {formatMoment(counted.submittedAt)}
+              {attempts.length > 1 &&
+                ` · all attempts: ${attempts.map((a) => `${a.score}/${a.maxScore}`).join(', ')}`}
             </p>
           </div>
           <span className="bg-brand-50 text-brand-700 flex-shrink-0 rounded-full px-3 py-1 text-[12.5px] font-bold">
-            {attempt.score}/{attempt.maxScore}
+            {counted.score}/{counted.maxScore}
           </span>
         </div>
       ))}
@@ -252,7 +264,7 @@ export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
         <div className="mb-6">
           <h2 className="text-[20px] font-bold tracking-tight text-slate-900">
             {quiz.canManage
-              ? 'Attempts'
+              ? 'Results'
               : closed && !quiz.myAttempt
                 ? 'Closed'
                 : taking && canAttempt && !closed
@@ -270,7 +282,7 @@ export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
         </div>
 
         {quiz.canManage ? (
-          <AttemptsList attempts={quiz.attempts} />
+          <AttemptsList quiz={quiz} />
         ) : closed && !quiz.myAttempt ? (
           <EmptyState
             icon={<Lock size={20} strokeWidth={2} />}
