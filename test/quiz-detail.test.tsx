@@ -158,3 +158,11 @@ describe('after an attempt', () => {
     expect(screen.getByLabelText('one A')).not.toBeChecked();
   });
 });
+
+it('does not let a student fill in a quiz after its deadline', () => {
+  render(
+    <QuizDetailView quiz={{ ...oneQuestion, dueAt: '2026-01-05T12:00:00Z' }} />,
+  );
+  expect(screen.getByText('This quiz is closed')).toBeInTheDocument();
+  expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+});

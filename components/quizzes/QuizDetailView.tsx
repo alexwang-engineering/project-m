@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { CheckCircle2, Loader2, Lock } from 'lucide-react';
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatDeadline, formatMoment } from '@/lib/relative-time';
+import { formatDeadline, formatMoment, isPast } from '@/lib/relative-time';
 import { submitQuizAttemptAction } from '@/app/actions/quizzes';
 import type { QuizDetail } from '@/lib/content/quizzes';
 import { attempt } from '@/lib/attempt';
@@ -210,7 +210,11 @@ function ResultCard({
           </button>
         </>
       ) : (
-        <p className="text-[13px] text-slate-500">You have no attempts left.</p>
+        <p className="text-[13px] text-slate-500">
+          {quiz.attemptLimit !== null && quiz.attemptCount >= quiz.attemptLimit
+            ? 'You have no attempts left.'
+            : 'The deadline has passed, so there are no more attempts.'}
+        </p>
       )}
     </div>
   );
@@ -219,6 +223,8 @@ function ResultCard({
 export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
   const canAttempt =
     quiz.attemptLimit === null || quiz.attemptCount < quiz.attemptLimit;
+  // The server refuses a late attempt, so nobody should fill one in first.
+  const closed = isPast(quiz.dueAt);
   const [taking, setTaking] = useState(quiz.myAttempt === null);
   return (
     <div className="min-h-screen bg-[#f7f8fa]">
@@ -238,9 +244,11 @@ export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
           <h2 className="text-[20px] font-bold tracking-tight text-slate-900">
             {quiz.canManage
               ? 'Attempts'
-              : taking && canAttempt
-                ? 'Take the quiz'
-                : 'Your result'}
+              : closed && !quiz.myAttempt
+                ? 'Closed'
+                : taking && canAttempt && !closed
+                  ? 'Take the quiz'
+                  : 'Your result'}
           </h2>
           {quiz.dueAt && (
             <p
@@ -254,12 +262,18 @@ export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
 
         {quiz.canManage ? (
           <AttemptsList attempts={quiz.attempts} />
-        ) : taking && canAttempt ? (
+        ) : closed && !quiz.myAttempt ? (
+          <EmptyState
+            icon={<Lock size={20} strokeWidth={2} />}
+            title="This quiz is closed"
+            description="Its deadline has passed, so it no longer takes answers. Ask your teacher if you missed it."
+          />
+        ) : taking && canAttempt && !closed ? (
           <TakeQuizForm quiz={quiz} onSubmitted={() => setTaking(false)} />
         ) : (
           <ResultCard
             quiz={quiz}
-            onRetry={canAttempt ? () => setTaking(true) : null}
+            onRetry={canAttempt && !closed ? () => setTaking(true) : null}
           />
         )}
       </main>
