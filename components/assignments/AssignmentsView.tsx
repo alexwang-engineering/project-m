@@ -7,7 +7,7 @@ import { CheckCircle2, Clock, FileUp, Loader2, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatDeadline, isPast } from '@/lib/relative-time';
+import { formatDeadline, formatMoment, isPast } from '@/lib/relative-time';
 import { createClient } from '@/lib/supabase/client';
 import { beginFileUploadAction } from '@/app/actions/files';
 import { submitAssignmentAction } from '@/app/actions/assignments';
@@ -16,6 +16,7 @@ import { waitForFileReady } from '@/lib/files/poll-status';
 import type { AssignmentSummary } from '@/lib/content/assignments';
 import { attempt } from '@/lib/attempt';
 import { submissionProblem } from '@/lib/files/submission-check';
+import { Groups, type Group } from '@/components/ui/Groups';
 
 interface AssignmentsViewProps {
   assignments: readonly AssignmentSummary[];
@@ -43,6 +44,44 @@ const STEP_LABEL: Record<SubmissionStep, string> = {
   verifying: 'Verifying upload…',
   recording: 'Recording submission…',
 };
+
+/** What the server would accept work for: published, started, not closed and not past its deadline. */
+function isOpen(assignment: AssignmentSummary): boolean {
+  return (
+    assignment.lifecycle === 'published' &&
+    assignment.closedAt === null &&
+    (assignment.availableFrom === null || isPast(assignment.availableFrom)) &&
+    !isPast(assignment.dueAt)
+  );
+}
+
+function statusLabel(assignment: AssignmentSummary): string | null {
+  if (assignment.lifecycle === 'draft') return 'Draft';
+  if (assignment.lifecycle === 'archived') return 'Archived';
+  if (assignment.closedAt) return 'Closed';
+  return assignment.availableFrom && !isPast(assignment.availableFrom)
+    ? `Opens ${formatMoment(assignment.availableFrom)}`
+    : null;
+}
+
+const TEACHER_GROUPS: readonly Group<AssignmentSummary>[] = [
+  { title: 'Drafts', includes: (a) => a.lifecycle === 'draft' },
+  { title: 'Open', includes: isOpen },
+  {
+    title: 'Not open yet',
+    includes: (a) =>
+      a.lifecycle === 'published' &&
+      !a.closedAt &&
+      a.availableFrom !== null &&
+      !isPast(a.availableFrom),
+  },
+  { title: 'Finished', includes: () => true },
+];
+const STUDENT_GROUPS: readonly Group<AssignmentSummary>[] = [
+  { title: 'To do', includes: (a) => isOpen(a) && !a.hasSubmitted },
+  { title: 'Handed in', includes: (a) => a.hasSubmitted },
+  { title: 'Missed or closed', includes: () => true },
+];
 
 async function submitFile(
   assignmentId: string,
@@ -117,6 +156,7 @@ function AssignmentCard({
   const overdue = isPast(assignment.dueAt);
   const canSubmit =
     viewerCanSubmit &&
+    isOpen(assignment) &&
     (!assignment.hasSubmitted || assignment.allowResubmission);
   const working = state.status === 'working';
 
@@ -143,6 +183,14 @@ function AssignmentCard({
             ))}
           </div>
         </div>
+        {statusLabel(assignment) && (
+          <span
+            className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-700"
+            suppressHydrationWarning
+          >
+            {statusLabel(assignment)}
+          </span>
+        )}
         {assignment.hasSubmitted && (
           <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
             <CheckCircle2 size={13} strokeWidth={2.4} />
@@ -156,7 +204,7 @@ function AssignmentCard({
         {assignment.dueAt ? (
           <span
             className={
-              overdue && !assignment.hasSubmitted
+              overdue && viewerCanSubmit && !assignment.hasSubmitted
                 ? 'font-semibold text-[#c2483a]'
                 : ''
             }
@@ -176,6 +224,12 @@ function AssignmentCard({
         >
           Read instructions: {assignment.instructions.title}
         </Link>
+      )}
+
+      {viewerCanSubmit && !assignment.hasSubmitted && !isOpen(assignment) && (
+        <p className="text-[12px] text-slate-600">
+          This no longer takes work. Ask your teacher if you need more time.
+        </p>
       )}
 
       {canSubmit && (
@@ -326,15 +380,36 @@ export default function AssignmentsView({
         tabIndex={-1}
         className="mx-auto max-w-[900px] px-8 pt-9 pb-24"
       >
+        <p
+          role="status"
+          className={
+            completed.size > 0
+              ? 'mb-6 rounded-xl bg-emerald-50 px-4 py-3 text-[13px] font-semibold text-emerald-800'
+              : 'sr-only'
+          }
+        >
+          {completed.size > 0 &&
+            `Handed in: ${assignments
+              .filter((assignment) => completed.has(assignment.id))
+              .map((assignment) => assignment.title)
+              .join(', ')}`}
+        </p>
         {displayAssignments.length === 0 ? (
           <EmptyState
             icon={<FileUp size={20} strokeWidth={2} />}
             title="No assignments yet"
-            description="Assignments you're set will appear here once a teacher publishes one to your tags."
+            description={
+              canCreate
+                ? 'Create one with New assignment. Pupils see it once you publish it.'
+                : "Assignments you're set will appear here once a teacher publishes one to your tags."
+            }
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {displayAssignments.map((assignment) => (
+          <Groups
+            items={displayAssignments}
+            groups={canCreate ? TEACHER_GROUPS : STUDENT_GROUPS}
+          >
+            {(assignment) => (
               <AssignmentCard
                 key={assignment.id}
                 assignment={assignment}
@@ -350,8 +425,8 @@ export default function AssignmentsView({
                 }
                 onSubmit={() => handleSubmit(assignment.id)}
               />
-            ))}
-          </div>
+            )}
+          </Groups>
         )}
       </main>
     </div>

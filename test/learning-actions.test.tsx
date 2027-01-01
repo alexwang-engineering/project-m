@@ -283,3 +283,41 @@ it('refuses a file the school cannot accept before uploading it', async () => {
   );
   expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
 });
+
+it("sorts a student's work into what to do, what is done and what is closed", () => {
+  render(
+    <AssignmentsView
+      canCreate={false}
+      assignments={[
+        labReport,
+        { ...labReport, id: 'a2', title: 'Essay', hasSubmitted: true },
+        {
+          ...labReport,
+          id: 'a3',
+          title: 'Old map',
+          dueAt: '2026-01-05T12:00:00Z',
+        },
+      ]}
+    />,
+  );
+  expect(
+    screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
+  ).toEqual(['To do 1', 'Handed in 1', 'Missed or closed 1']);
+  // The server refuses late work, so only the open one offers an upload.
+  expect(screen.getAllByLabelText('Choose a file')).toHaveLength(1);
+  expect(screen.getByText(/Ask your teacher/)).toBeInTheDocument();
+});
+
+it('shows a teacher which assignments are drafts or closed', () => {
+  render(
+    <AssignmentsView
+      canCreate
+      assignments={[
+        { ...labReport, lifecycle: 'draft' },
+        { ...labReport, id: 'a2', closedAt: '2026-12-01T12:00:00Z' },
+      ]}
+    />,
+  );
+  expect(screen.getByText('Draft')).toBeInTheDocument();
+  expect(screen.getByText('Closed')).toBeInTheDocument();
+});
