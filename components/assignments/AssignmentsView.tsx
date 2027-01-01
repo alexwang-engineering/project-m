@@ -7,7 +7,7 @@ import { CheckCircle2, Clock, FileUp, Loader2, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatDeadline } from '@/lib/relative-time';
+import { formatDeadline, isPast } from '@/lib/relative-time';
 import { createClient } from '@/lib/supabase/client';
 import { beginFileUploadAction } from '@/app/actions/files';
 import { submitAssignmentAction } from '@/app/actions/assignments';
@@ -41,10 +41,6 @@ const STEP_LABEL: Record<SubmissionStep, string> = {
   verifying: 'Verifying upload…',
   recording: 'Recording submission…',
 };
-
-function isOverdue(dueAt: string | null): boolean {
-  return dueAt !== null && new Date(dueAt).getTime() < Date.now();
-}
 
 async function submitFile(
   assignmentId: string,
@@ -116,7 +112,7 @@ function AssignmentCard({
   onNoteChange: (note: string) => void;
   onSubmit: () => void;
 }) {
-  const overdue = isOverdue(assignment.dueAt);
+  const overdue = isPast(assignment.dueAt);
   const canSubmit =
     viewerCanSubmit &&
     (!assignment.hasSubmitted || assignment.allowResubmission);

@@ -52,6 +52,11 @@ export function formatDeadline(iso: string): string {
   return `${formatMoment(iso)} (${formatRelativeTime(iso)})`;
 }
 
+/** True once a deadline is behind us. No deadline is never past. */
+export function isPast(iso: string | null): boolean {
+  return iso !== null && new Date(iso).getTime() < Date.now();
+}
+
 const SCHOOL_HOUR = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London',
   hour: 'numeric',

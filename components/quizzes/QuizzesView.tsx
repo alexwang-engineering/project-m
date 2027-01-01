@@ -6,7 +6,7 @@ import { CheckCircle2, Clock, HelpCircle, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatDeadline } from '@/lib/relative-time';
+import { formatDeadline, isPast } from '@/lib/relative-time';
 import type { QuizSummary } from '@/lib/content/quizzes';
 
 interface QuizzesViewProps {
@@ -14,12 +14,8 @@ interface QuizzesViewProps {
   canCreate: boolean;
 }
 
-function isOverdue(dueAt: string | null): boolean {
-  return dueAt !== null && new Date(dueAt).getTime() < Date.now();
-}
-
 function QuizCard({ quiz }: { quiz: QuizSummary }) {
-  const overdue = isOverdue(quiz.dueAt);
+  const overdue = isPast(quiz.dueAt);
   return (
     <Link
       href={`/quizzes/${quiz.id}`}

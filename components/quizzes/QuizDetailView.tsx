@@ -6,7 +6,7 @@ import { CheckCircle2, Loader2 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatDeadline } from '@/lib/relative-time';
+import { formatDeadline, formatMoment } from '@/lib/relative-time';
 import { submitQuizAttemptAction } from '@/app/actions/quizzes';
 import type { QuizDetail } from '@/lib/content/quizzes';
 import { attempt } from '@/lib/attempt';
@@ -52,11 +52,16 @@ function AttemptsList({ attempts }: { attempts: QuizDetail['attempts'] }) {
   );
 }
 
-function TakeQuizForm({ quiz }: { quiz: QuizDetail }) {
+function TakeQuizForm({
+  quiz,
+  onSubmitted,
+}: {
+  quiz: QuizDetail;
+  onSubmitted: () => void;
+}) {
   const [answers, setAnswers] = useState<Record<string, string | string[]>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [submitted, setSubmitted] = useState(false);
 
   const canSubmit =
     quiz.questions.every((q) => {
@@ -77,17 +82,7 @@ function TakeQuizForm({ quiz }: { quiz: QuizDetail }) {
       setError(result.message);
       return;
     }
-    setSubmitted(true);
-  }
-
-  if (submitted) {
-    return (
-      <EmptyState
-        icon={<CheckCircle2 size={20} strokeWidth={2} />}
-        title="Attempt submitted"
-        description="Your answers have been recorded and graded."
-      />
-    );
+    onSubmitted();
   }
 
   return (
@@ -165,9 +160,66 @@ function TakeQuizForm({ quiz }: { quiz: QuizDetail }) {
   );
 }
 
+function ResultCard({
+  quiz,
+  onRetry,
+}: {
+  quiz: QuizDetail;
+  onRetry: (() => void) | null;
+}) {
+  const result = quiz.myAttempt;
+  if (!result) {
+    return (
+      <EmptyState
+        icon={<CheckCircle2 size={20} strokeWidth={2} />}
+        title="Attempt submitted"
+        description="Your answers have been recorded and graded."
+      />
+    );
+  }
+  const counted =
+    quiz.attemptCount < 2
+      ? 'Your result'
+      : quiz.gradebookPolicy === 'highest'
+        ? 'Your best result'
+        : 'Your latest result';
+  return (
+    <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
+      <p className="text-[13px] font-semibold text-slate-700">{counted}</p>
+      <span className="bg-brand-50 text-brand-700 rounded-full px-4 py-2 text-[20px] font-bold">
+        {result.score}/{result.maxScore}
+      </span>
+      <p className="text-[13px] text-slate-500" suppressHydrationWarning>
+        Attempt {result.attemptNumber}, submitted{' '}
+        {formatMoment(result.submittedAt)}
+      </p>
+      {onRetry ? (
+        <>
+          <p className="text-[13px] text-slate-500">
+            {quiz.attemptLimit === null
+              ? 'You can take it as often as you like.'
+              : `You have used ${quiz.attemptCount} of ${quiz.attemptLimit} attempts.`}{' '}
+            The gradebook keeps your {quiz.gradebookPolicy} result.
+          </p>
+          <button
+            type="button"
+            onClick={onRetry}
+            className="bg-brand-600 hover:bg-brand-700 h-10 rounded-xl px-5 text-[13px] font-semibold text-white transition"
+          >
+            Try again
+          </button>
+        </>
+      ) : (
+        <p className="text-[13px] text-slate-500">You have no attempts left.</p>
+      )}
+    </div>
+  );
+}
+
 export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
   const canAttempt =
     quiz.attemptLimit === null || quiz.attemptCount < quiz.attemptLimit;
+  const [taking, setTaking] = useState(quiz.myAttempt === null);
   return (
     <div className="min-h-screen bg-[#f7f8fa]">
       <SkipToContentLink />
@@ -186,9 +238,9 @@ export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
           <h2 className="text-[20px] font-bold tracking-tight text-slate-900">
             {quiz.canManage
               ? 'Attempts'
-              : quiz.myAttempt && !canAttempt
-                ? 'Your result'
-                : 'Take the quiz'}
+              : taking && canAttempt
+                ? 'Take the quiz'
+                : 'Your result'}
           </h2>
           {quiz.dueAt && (
             <p
@@ -202,17 +254,13 @@ export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
 
         {quiz.canManage ? (
           <AttemptsList attempts={quiz.attempts} />
-        ) : quiz.myAttempt && !canAttempt ? (
-          <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center">
-            <span className="bg-brand-50 text-brand-700 rounded-full px-4 py-2 text-[20px] font-bold">
-              {quiz.myAttempt.score}/{quiz.myAttempt.maxScore}
-            </span>
-            <p className="text-[13px] text-slate-500" suppressHydrationWarning>
-              Submitted {formatDeadline(quiz.myAttempt.submittedAt)}
-            </p>
-          </div>
+        ) : taking && canAttempt ? (
+          <TakeQuizForm quiz={quiz} onSubmitted={() => setTaking(false)} />
         ) : (
-          <TakeQuizForm quiz={quiz} />
+          <ResultCard
+            quiz={quiz}
+            onRetry={canAttempt ? () => setTaking(true) : null}
+          />
         )}
       </main>
     </div>
