@@ -62,7 +62,9 @@ export default function GradebookView({ data }: GradebookViewProps) {
                         </p>
                       </div>
                       <span className="flex-shrink-0 rounded-full bg-slate-100 px-3 py-1 text-[12px] font-bold text-slate-700">
-                        {row.averageLabel ?? '—'}
+                        {row.averageLabel
+                          ? `Average ${row.averageLabel}`
+                          : 'Not marked yet'}
                       </span>
                     </Link>
                   ))}
@@ -75,6 +77,21 @@ export default function GradebookView({ data }: GradebookViewProps) {
                 <h2 className="mb-3 text-[14.5px] font-bold text-slate-900">
                   Your grades
                 </h2>
+                <p className="mb-3 text-[13px] text-slate-600">
+                  Average{' '}
+                  <strong className="text-slate-900">
+                    {Math.round(
+                      data.studentRows.reduce(
+                        (sum, row) => sum + row.percent,
+                        0,
+                      ) / data.studentRows.length,
+                    )}
+                    %
+                  </strong>{' '}
+                  over {data.studentRows.length}{' '}
+                  {data.studentRows.length === 1 ? 'result' : 'results'}, each
+                  counted the same. Your school may weigh them differently.
+                </p>
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
                   {data.studentRows.map((row, index) => (
                     <Link
@@ -95,6 +112,7 @@ export default function GradebookView({ data }: GradebookViewProps) {
                       </div>
                       <span className="bg-brand-50 text-brand-700 flex-shrink-0 rounded-full px-3 py-1 text-[12px] font-bold">
                         {row.scoreLabel}
+                        {row.kind === 'quiz' && ` · ${row.percent}%`}
                       </span>
                     </Link>
                   ))}
