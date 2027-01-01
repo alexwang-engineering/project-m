@@ -7,10 +7,13 @@ import {
   parseEditorDocument,
   type EditorDocumentV1,
 } from '@/lib/content/schema';
+import { byDue } from '@/lib/by-due';
 
 type Client = SupabaseClient<Database>;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** Newest first in the query, so old work drops off the end, never new work. */
+const LIST_LIMIT = 200;
 
 export interface AssignmentTag {
   readonly name: string;
@@ -102,11 +105,11 @@ export async function listAssignments(
     .select(
       'id, title, due_at, available_from, closed_at, lifecycle, allow_resubmission, instructions:pages!assignments_instructions_page_id_fkey(id, title, canonical_url), assignment_tags(tags!inner(tag_name, display_name)), assignment_submissions(student_id), assignment_exceptions(student_id, extended_due_at)',
     )
-    .order('due_at', { ascending: true, nullsFirst: false })
-    .limit(24);
+    .order('due_at', { ascending: false, nullsFirst: true })
+    .limit(LIST_LIMIT);
   if (error) throw error;
 
-  return (data ?? []).map((assignment) => ({
+  const summaries = (data ?? []).map((assignment) => ({
     id: assignment.id,
     title: assignment.title,
     dueAt:
@@ -132,6 +135,7 @@ export async function listAssignments(
     availableFrom: assignment.available_from,
     closedAt: assignment.closed_at,
   }));
+  return byDue(summaries, (assignment) => assignment.hasSubmitted);
 }
 
 export interface SubmissionSummary {
