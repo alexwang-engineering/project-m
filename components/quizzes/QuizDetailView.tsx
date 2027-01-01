@@ -10,6 +10,7 @@ import { formatDeadline, formatMoment, isPast } from '@/lib/relative-time';
 import { submitQuizAttemptAction } from '@/app/actions/quizzes';
 import type { QuizDetail } from '@/lib/content/quizzes';
 import { attempt } from '@/lib/attempt';
+import { useLeaveWarning } from '@/lib/leave-warning';
 
 interface QuizDetailViewProps {
   quiz: QuizDetail;
@@ -63,13 +64,11 @@ function TakeQuizForm({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSubmit =
-    quiz.questions.every((q) => {
-      const answer = answers[q.id];
-      return typeof answer === 'string'
-        ? answer !== ''
-        : (answer?.length ?? 0) > 0;
-    }) && !submitting;
+  const unanswered = quiz.questions.flatMap((q, index) =>
+    answers[q.id]?.length ? [] : [index + 1],
+  );
+  const canSubmit = unanswered.length === 0 && !submitting;
+  useLeaveWarning(unanswered.length < quiz.questions.length);
 
   async function handleSubmit() {
     setSubmitting(true);
@@ -146,7 +145,17 @@ function TakeQuizForm({
         Gradebook uses your {quiz.gradebookPolicy} result.
       </p>
 
-      {error && <p className="text-[12.5px] text-red-600">{error}</p>}
+      <p role="status" className="text-[12.5px] font-semibold text-slate-700">
+        {unanswered.length === 0
+          ? 'Every question is answered.'
+          : `${quiz.questions.length - unanswered.length} of ${quiz.questions.length} answered. Still to do: ${unanswered.join(', ')}.`}
+      </p>
+
+      {error && (
+        <p role="alert" className="text-[12.5px] text-red-600">
+          {error}
+        </p>
+      )}
       <button
         type="button"
         onClick={handleSubmit}

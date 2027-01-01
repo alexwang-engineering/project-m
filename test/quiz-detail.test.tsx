@@ -166,3 +166,16 @@ it('does not let a student fill in a quiz after its deadline', () => {
   expect(screen.getByText('This quiz is closed')).toBeInTheDocument();
   expect(screen.queryByRole('radio')).not.toBeInTheDocument();
 });
+
+it('says which questions are still to do, and asks before leaving', async () => {
+  const user = userEvent.setup();
+  render(<QuizDetailView quiz={oneQuestion} />);
+  const leaves = () =>
+    window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  expect(leaves()).toBe(true);
+  await user.click(screen.getByLabelText('two A'));
+  expect(
+    screen.getByText('1 of 2 answered. Still to do: 1.'),
+  ).toBeInTheDocument();
+  expect(leaves()).toBe(false);
+});
