@@ -204,7 +204,7 @@ function TopNav({
                       <span className="block text-[12.5px] font-semibold text-slate-900">
                         {update.title}
                       </span>
-                      <span className="mt-1 block text-[11px] text-slate-400">
+                      <span className="mt-1 block text-[11px] text-slate-500">
                         {update.tags.length > 0
                           ? update.tags.join(', ')
                           : 'Whole school'}{' '}
@@ -289,14 +289,15 @@ function TagRail({
 }) {
   return (
     <div className="mb-8">
-      <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">Your tags</p>
-      <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
+      <p id="tag-filter" className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-slate-600">Your tags</p>
+      <div role="group" aria-labelledby="tag-filter" className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:thin]">
         {tags.map((tag) => {
           const active = tag.id === activeTag;
           return (
             <button
               key={tag.id}
               onClick={() => onSelect(tag.id)}
+              aria-pressed={active}
               className={`flex h-[34px] flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[12.5px] font-semibold transition ${
                 active
                   ? 'border-[#254889] bg-[#254889] text-white'
@@ -304,7 +305,7 @@ function TagRail({
               }`}
             >
               {tag.name}
-              <span className={active ? 'opacity-70' : 'text-slate-400'}>{tag.pageCount}</span>
+              <span className={active ? 'opacity-80' : 'text-slate-500'}>{tag.pageCount}</span>
             </button>
           );
         })}
@@ -341,7 +342,7 @@ function PageCardItem({
 
       <div>
         <p className="text-[14px] font-semibold leading-snug tracking-tight text-slate-900">{page.title}</p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11.5px] text-slate-400">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[11.5px] text-slate-500">
           {page.breadcrumb.map((crumb, i) => (
             <span key={i} className="flex items-center gap-1">
               {i > 0 && <span className="opacity-60">/</span>}
@@ -715,7 +716,7 @@ function FloatingActionButton() {
             </span>
             <span className="flex flex-col">
               <span className="text-[12.5px] font-semibold text-slate-900">New page</span>
-              <span className="text-[10.5px] text-slate-400">Block editor</span>
+              <span className="text-[10.5px] text-slate-500">Block editor</span>
             </span>
           </Link>
         </div>
@@ -759,7 +760,7 @@ export default function Dashboard({
       for (const tag of card.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }
     return [
-      { id: 'all', name: 'All pages', pageCount: cards.length },
+      { id: 'all', name: 'All tags', pageCount: cards.length },
       ...Array.from(counts, ([name, pageCount]) => ({ id: name, name, pageCount })).sort(
         (a, b) => a.name.localeCompare(b.name),
       ),
@@ -794,7 +795,12 @@ export default function Dashboard({
         <TagRail tags={tags} activeTag={activeTag} onSelect={setActiveTag} />
 
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-[14.5px] font-bold text-slate-900">Pages &amp; files</h2>
+          <h2 className="text-[14.5px] font-bold text-slate-900">Recently updated pages</h2>
+          {currentUser && (
+            <Link href="/resources" className="text-sm font-semibold text-brand-600 hover:text-brand-700">
+              See all resources
+            </Link>
+          )}
         </div>
 
         {visiblePages.length === 0 ? (
@@ -804,7 +810,7 @@ export default function Dashboard({
             description={
               cards.length === 0
                 ? 'Published pages you can access will appear here once teachers start publishing content.'
-                : 'Try a different tag, or select "All pages" to see everything you have access to.'
+                : 'Try a different tag, or select "All tags". Older pages are under "See all resources".'
             }
           />
         ) : (

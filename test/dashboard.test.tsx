@@ -151,4 +151,20 @@ describe('Dashboard', () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/not your own/)).toBeInTheDocument();
   });
+
+  it('says the feed is only the recent pages, and links to the rest', () => {
+    render(
+      <Dashboard pages={SAMPLE_PAGES} updates={[]} currentUser={SAMPLE_USER} />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Recently updated pages' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'See all resources' }),
+    ).toHaveAttribute('href', '/resources');
+    expect(screen.getByRole('button', { name: /All tags/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 });
