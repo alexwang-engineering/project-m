@@ -29,6 +29,22 @@ interface RichTextFieldProps {
   toolbar?: boolean;
 }
 
+/** Accepts "example.com" as well as a full address. Null when it is not a web or email address. */
+export function linkAddress(typed: string): string | null {
+  const text = typed.trim();
+  const address = /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(text)
+    ? text
+    : /^[^\s/@]+@[^\s/@]+$/.test(text)
+      ? `mailto:${text}`
+      : `https://${text}`;
+  const url = URL.canParse(address) ? new URL(address) : null;
+  if (!url || !['http:', 'https:', 'mailto:'].includes(url.protocol))
+    return null;
+  return url.protocol === 'mailto:' || url.hostname.includes('.')
+    ? address
+    : null;
+}
+
 /**
  * Minimal contentEditable rich-text field. Uncontrolled by design: the DOM
  * is the source of truth while typing (re-setting innerHTML from React
@@ -50,6 +66,7 @@ export function RichTextField({
   const selection = useRef<Range | null>(null);
   const [linkUrl, setLinkUrl] = useState('');
   const [linkOpen, setLinkOpen] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
 
   useEffect(() => {
     if (ref.current) ref.current.innerHTML = html;
@@ -79,21 +96,25 @@ export function RichTextField({
   }
 
   function insertLink() {
-    if (!linkUrl) return;
-    try {
-      const url = new URL(linkUrl, window.location.origin);
-      if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) return;
-      const activeSelection = document.getSelection();
-      if (selection.current && activeSelection) {
-        activeSelection.removeAllRanges();
-        activeSelection.addRange(selection.current);
-      }
-      exec('createLink', linkUrl);
-      setLinkUrl('');
-      setLinkOpen(false);
-    } catch {
+    const address = linkAddress(linkUrl);
+    if (!address) {
+      setLinkError('That is not a web or email address.');
       return;
     }
+    const activeSelection = document.getSelection();
+    if (selection.current && activeSelection) {
+      activeSelection.removeAllRanges();
+      activeSelection.addRange(selection.current);
+    }
+    // With no words selected there is nothing to turn into a link.
+    if (!activeSelection || activeSelection.isCollapsed) {
+      setLinkError('Select the words to link first.');
+      return;
+    }
+    exec('createLink', address);
+    setLinkUrl('');
+    setLinkError(null);
+    setLinkOpen(false);
   }
 
   function applyFontSize(points: string) {
@@ -124,7 +145,7 @@ export function RichTextField({
   return (
     <div className="focus-within:border-brand-400 rounded-lg border border-slate-200 bg-white">
       {toolbar && (
-        <div className="flex items-center gap-1 border-b border-slate-200 px-2 py-1">
+        <div className="flex flex-wrap items-center gap-1 border-b border-slate-200 px-2 py-1">
           <select
             aria-label="Font size"
             defaultValue="11"
@@ -171,6 +192,7 @@ export function RichTextField({
                 : null;
             }}
             onClick={() => setLinkOpen((open) => !open)}
+            aria-expanded={linkOpen}
             className="flex h-7 w-7 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900"
             aria-label="Insert link"
           >
@@ -186,7 +208,8 @@ export function RichTextField({
             >
               <input
                 aria-label="Link URL"
-                type="url"
+                type="text"
+                inputMode="url"
                 value={linkUrl}
                 onChange={(event) => setLinkUrl(event.target.value)}
                 placeholder="https://…"
@@ -203,8 +226,16 @@ export function RichTextField({
           )}
         </div>
       )}
+      {linkOpen && linkError && (
+        <p role="alert" className="px-3 pt-2 text-xs text-red-600">
+          {linkError}
+        </p>
+      )}
       <div
         ref={ref}
+        role="textbox"
+        aria-multiline="true"
+        aria-label={placeholder}
         contentEditable
         suppressContentEditableWarning
         onPaste={paste}
