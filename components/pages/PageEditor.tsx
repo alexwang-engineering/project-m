@@ -585,7 +585,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
             </button>
           )}
           {pageId === null && (
-            <label className="hover:border-brand-400 hover:text-brand-700 flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 text-[12px] font-semibold text-slate-600">
+            <label className="focus-within:outline-brand-600 hover:border-brand-400 hover:text-brand-700 relative flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-3 text-[12px] font-semibold text-slate-600 focus-within:outline-2 focus-within:outline-offset-2">
               {mpxBusy ? (
                 <Loader2 size={12} className="animate-spin" />
               ) : (
@@ -595,7 +595,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
               <input
                 type="file"
                 accept=".mpx"
-                className="hidden"
+                className="sr-only"
                 disabled={mpxBusy}
                 onChange={(e) => {
                   const file = e.target.files?.[0];

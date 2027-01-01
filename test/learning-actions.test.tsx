@@ -54,6 +54,35 @@ describe('role-sensitive learning actions', () => {
     );
   });
 
+  it('lets a student reach the file picker with the keyboard', async () => {
+    const user = userEvent.setup();
+    render(
+      <AssignmentsView
+        canCreate={false}
+        assignments={[
+          {
+            id: 'a1',
+            title: 'Lab report',
+            dueAt: null,
+            allowResubmission: false,
+            tags: [],
+            hasSubmitted: false,
+            instructions: null,
+            lifecycle: 'published',
+            availableFrom: null,
+            closedAt: null,
+          },
+        ]}
+      />,
+    );
+    const picker = screen.getByLabelText('Choose a file');
+    // `display: none` (Tailwind's "hidden") would take it out of the tab order.
+    expect(picker).not.toHaveClass('hidden');
+    screen.getByRole('textbox').focus();
+    await user.tab();
+    expect(picker).toHaveFocus();
+  });
+
   it('keeps student calendar and announcements read-only', () => {
     render(
       <CalendarView

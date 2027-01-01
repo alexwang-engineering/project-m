@@ -538,7 +538,7 @@ export function BlockEditor({
           </p>
         ) : (
           <div className="flex flex-col gap-2">
-            <label className="hover:border-brand-400 hover:text-brand-700 flex h-10 w-fit cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 text-[12.5px] font-medium text-slate-600">
+            <label className="focus-within:outline-brand-600 hover:border-brand-400 hover:text-brand-700 relative flex h-10 w-fit cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 text-[12.5px] font-medium text-slate-600 focus-within:outline-2 focus-within:outline-offset-2">
               <FileUp size={14} strokeWidth={2} />
               {block.uploading
                 ? 'Uploading...'
@@ -548,7 +548,7 @@ export function BlockEditor({
               <input
                 type="file"
                 accept=".pdf,.mpx,application/pdf,application/zip"
-                className="hidden"
+                className="sr-only"
                 disabled={block.uploading}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];
@@ -600,7 +600,7 @@ export function BlockEditor({
                 className="max-h-48 rounded-lg border border-slate-200 object-contain"
               />
             )}
-            <label className="hover:border-brand-400 hover:text-brand-700 flex h-10 w-fit cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 text-[12.5px] font-medium text-slate-600">
+            <label className="focus-within:outline-brand-600 hover:border-brand-400 hover:text-brand-700 relative flex h-10 w-fit cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 px-3 text-[12.5px] font-medium text-slate-600 focus-within:outline-2 focus-within:outline-offset-2">
               {block.uploading ? (
                 <Loader2 size={14} className="animate-spin" />
               ) : (
@@ -614,7 +614,7 @@ export function BlockEditor({
               <input
                 type="file"
                 accept="image/png,image/jpeg,image/webp,image/gif"
-                className="hidden"
+                className="sr-only"
                 disabled={block.uploading}
                 onChange={async (e) => {
                   const file = e.target.files?.[0];

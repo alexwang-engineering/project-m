@@ -192,13 +192,13 @@ function AssignmentCard({
             placeholder="Add a note for your teacher (optional)"
             className="focus:border-brand-400 resize-none rounded-xl border border-slate-200 px-3 py-2 text-[12.5px] text-slate-700 outline-none placeholder:text-slate-400 disabled:opacity-60"
           />
-          <label className="hover:border-brand-500 hover:text-brand-600 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-medium text-slate-600 transition">
+          <label className="focus-within:outline-brand-600 hover:border-brand-500 hover:text-brand-600 relative flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-medium text-slate-600 transition focus-within:outline-2 focus-within:outline-offset-2">
             <FileUp size={15} strokeWidth={2} />
             {state.status === 'idle' ? 'Choose a file' : state.file.name}
             <input
               type="file"
               accept=".pdf,.mpx,application/pdf,application/zip"
-              className="hidden"
+              className="sr-only"
               disabled={working}
               onChange={(event) =>
                 onSelectFile(event.target.files?.[0] ?? null)
