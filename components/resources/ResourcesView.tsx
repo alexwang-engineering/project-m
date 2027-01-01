@@ -9,6 +9,12 @@ import { formatRelativeTime } from '@/lib/relative-time';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
+import { RESOURCE_LIMIT } from '@/lib/resource-limit';
+
+const TYPES = [
+  { value: 'page', label: 'Pages' },
+  { value: 'quiz', label: 'Quizzes' },
+];
 
 export function ResourcesView({
   resources,
@@ -19,6 +25,7 @@ export function ResourcesView({
 }) {
   const [query, setQuery] = useState('');
   const [tag, setTag] = useState('');
+  const [type, setType] = useState('');
   const tags = useMemo(
     () =>
       [
@@ -34,6 +41,7 @@ export function ResourcesView({
     const needle = query.trim().toLowerCase();
     return (
       (!tag || resource.tags.some((item) => item.name === tag)) &&
+      (!type || resource.type === type) &&
       (!needle ||
         resource.title.toLowerCase().includes(needle) ||
         resource.subject.toLowerCase().includes(needle) ||
@@ -81,6 +89,21 @@ export function ResourcesView({
             />
           </label>
           <label>
+            <span className="sr-only">Filter by type</span>
+            <select
+              value={type}
+              onChange={(event) => setType(event.target.value)}
+              className="min-h-11 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm sm:w-40"
+            >
+              <option value="">All types</option>
+              {TYPES.map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             <span className="sr-only">Filter by tag</span>
             <select
               value={tag}
@@ -95,11 +118,42 @@ export function ResourcesView({
           </label>
         </div>
 
-        {filtered.length === 0 ? (
+        <p role="status" className="mb-4 text-[13px] text-slate-600">
+          {filtered.length === resources.length
+            ? `${resources.length} ${resources.length === 1 ? 'resource' : 'resources'}`
+            : `${filtered.length} of ${resources.length} resources`}
+          {TYPES.some(
+            ({ value }) =>
+              resources.filter((resource) => resource.type === value).length >=
+              RESOURCE_LIMIT,
+          ) &&
+            `. Only the newest ${RESOURCE_LIMIT} of each type are listed here. Use the search at the top of the page for older ones.`}
+        </p>
+
+        {resources.length === 0 ? (
+          <EmptyState
+            icon={<BookOpen size={19} />}
+            title="No resources yet"
+            description="Pages and quizzes shared with your tags will appear here."
+          />
+        ) : filtered.length === 0 ? (
           <EmptyState
             icon={<Search size={19} />}
             title="No resources found"
-            description="Try another search or tag."
+            description="Nothing matches the search and filters you chose."
+            action={
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setTag('');
+                  setType('');
+                }}
+                className="text-brand-600 text-sm font-semibold"
+              >
+                Show everything
+              </button>
+            }
           />
         ) : isStaff ? (
           <div
@@ -112,12 +166,22 @@ export function ResourcesView({
               <caption className="sr-only">Resources available to you</caption>
               <thead className="border-b border-slate-200 bg-slate-100 text-xs tracking-wide text-slate-700 uppercase">
                 <tr>
-                  <th className="px-4 py-3">Title</th>
-                  <th className="px-4 py-3">Type</th>
-                  <th className="px-4 py-3">Tags</th>
-                  <th className="px-4 py-3">State</th>
-                  <th className="px-4 py-3">Updated</th>
-                  <th className="px-4 py-3">
+                  <th scope="col" className="px-4 py-3">
+                    Title
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Type
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Tags
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    State
+                  </th>
+                  <th scope="col" className="px-4 py-3">
+                    Updated
+                  </th>
+                  <th scope="col" className="px-4 py-3">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
@@ -125,7 +189,10 @@ export function ResourcesView({
               <tbody className="divide-y divide-slate-100">
                 {filtered.map((resource) => (
                   <tr key={`${resource.type}-${resource.id}`}>
-                    <th className="px-4 py-3 font-semibold text-slate-900">
+                    <th
+                      scope="row"
+                      className="px-4 py-3 font-semibold text-slate-900"
+                    >
                       <Link
                         className="hover:text-brand-600"
                         href={resource.href}
