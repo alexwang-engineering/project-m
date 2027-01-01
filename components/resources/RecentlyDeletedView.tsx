@@ -1,6 +1,7 @@
 'use client';
 
 import { RotateCcw } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { restoreDeletedItemAction } from '@/app/actions/recently-deleted';
@@ -9,6 +10,13 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { attempt } from '@/lib/attempt';
+import { formatDeadline, formatMoment } from '@/lib/relative-time';
+
+const RESTORED_HREF: Record<DeletedItem['kind'], (id: string) => string> = {
+  page: (id) => `/pages/${id}/edit`,
+  quiz: (id) => `/quizzes/${id}`,
+  assignment: (id) => `/assignments/${id}`,
+};
 
 export function RecentlyDeletedView({
   items,
@@ -17,6 +25,7 @@ export function RecentlyDeletedView({
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [restored, setRestored] = useState<DeletedItem | null>(null);
 
   async function restore(item: DeletedItem) {
     const destination =
@@ -24,6 +33,7 @@ export function RecentlyDeletedView({
     if (!window.confirm(`Restore “${item.title}” ${destination}?`)) return;
     setBusy(item.id);
     setError(null);
+    setRestored(null);
     const result = await attempt(
       restoreDeletedItemAction({
         id: item.id,
@@ -31,6 +41,7 @@ export function RecentlyDeletedView({
       }),
     );
     if (!result.ok) setError(result.message);
+    else setRestored(item);
     setBusy(null);
   }
 
@@ -59,6 +70,20 @@ export function RecentlyDeletedView({
             {error}
           </p>
         )}
+        <div role="status">
+          {restored && (
+            <p className="mb-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">
+              Restored “{restored.title}”
+              {restored.kind === 'quiz' ? '.' : ' as a private draft.'}{' '}
+              <Link
+                href={RESTORED_HREF[restored.kind](restored.id)}
+                className="font-semibold underline"
+              >
+                Open it
+              </Link>
+            </p>
+          )}
+        </div>
         {items.length === 0 ? (
           <EmptyState
             icon={<RotateCcw size={19} />}
@@ -74,10 +99,12 @@ export function RecentlyDeletedView({
               >
                 <div>
                   <p className="font-semibold text-slate-900">{item.title}</p>
-                  <p className="mt-1 text-xs text-slate-600 capitalize">
-                    {item.kind} · Deleted{' '}
-                    {new Date(item.deletedAt).toLocaleDateString()} · Recover by{' '}
-                    {new Date(item.restoreUntil).toLocaleDateString()}
+                  <p
+                    className="mt-1 text-xs text-slate-600 first-letter:uppercase"
+                    suppressHydrationWarning
+                  >
+                    {item.kind} · Deleted {formatMoment(item.deletedAt)} ·
+                    Recover by {formatDeadline(item.restoreUntil)}
                   </p>
                 </div>
                 <button

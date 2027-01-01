@@ -71,6 +71,7 @@ export function parseRosterCsv(text: string): {
 
   const rows: RosterRow[] = [];
   const parseErrors: string[] = [];
+  const firstLine = new Map<string, number>();
   for (let i = 1; i < lines.length; i++) {
     const cells = cellsOf(lines[i]!.text);
     const lineNumber = lines[i]!.number;
@@ -80,6 +81,19 @@ export function parseRosterCsv(text: string): {
       parseErrors.push(`Line ${lineNumber}: missing email.`);
       continue;
     }
+    if (!/^[^\s@]+@[^\s@]+$/.test(email)) {
+      parseErrors.push(`Line ${lineNumber}: "${email}" is not an email.`);
+      continue;
+    }
+    // The later row would undo the tags of the earlier one.
+    const earlier = firstLine.get(email);
+    if (earlier !== undefined) {
+      parseErrors.push(
+        `Line ${lineNumber}: ${email} is already on line ${earlier}. Put all their tags on one line.`,
+      );
+      continue;
+    }
+    firstLine.set(email, lineNumber);
     if (systemRole !== 'student' && systemRole !== 'teacher') {
       parseErrors.push(
         `Line ${lineNumber}: systemRole must be "student" or "teacher".`,

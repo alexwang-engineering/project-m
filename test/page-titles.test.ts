@@ -10,6 +10,6 @@ it('gives every page its own browser tab title', () => {
       const source = readFileSync(file, 'utf8');
       return !/metadata|generateMetadata|'use client'/i.test(source);
     });
-  // The dashboard uses the site's own title, and a published page its content's.
-  expect(untitled.sort()).toEqual(['app/[...slug]/page.tsx', 'app/page.tsx']);
+  // The dashboard uses the site's own title.
+  expect(untitled.sort()).toEqual(['app/page.tsx']);
 });

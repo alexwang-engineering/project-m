@@ -10,6 +10,8 @@ import { toCsv } from '@/lib/csv-export';
 import type { AuditLogEntry } from '@/lib/content/reports';
 import type { ContentSummary, RosterSummary } from '@/lib/content/reports';
 import { attempt } from '@/lib/attempt';
+import { formatMoment } from '@/lib/relative-time';
+import { AUDIT_LOG_LIMIT, auditRange } from '@/lib/audit-range';
 
 interface ReportsViewProps {
   readonly rosterSummary: RosterSummary;
@@ -56,8 +58,7 @@ export function ReportsView({
     setError(null);
     const result = await attempt(
       getAuditLogAction({
-        from: from ? new Date(from).toISOString() : undefined,
-        to: to ? new Date(to).toISOString() : undefined,
+        ...auditRange(from, to),
         action: action.trim() || undefined,
         targetType: targetType.trim() || undefined,
       }),
@@ -232,12 +233,17 @@ export function ReportsView({
             <button
               type="button"
               onClick={runQuery}
-              disabled={loading}
+              disabled={loading || (from !== '' && to !== '' && to < from)}
               className="bg-brand-600 hover:bg-brand-700 flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-white disabled:opacity-60"
             >
               {loading && <Loader2 size={12} className="animate-spin" />}
               Run
             </button>
+            {from && to && to < from && (
+              <p role="alert" className="text-[12.5px] text-red-600">
+                “To” is before “From”.
+              </p>
+            )}
             {entries && (
               <button
                 type="button"
@@ -249,16 +255,34 @@ export function ReportsView({
               </button>
             )}
           </div>
-          {error && <p className="mb-3 text-[12.5px] text-red-600">{error}</p>}
+          {error && (
+            <p role="alert" className="mb-3 text-[12.5px] text-red-600">
+              {error}
+            </p>
+          )}
+          <p role="status" className="mb-3 text-[12.5px] text-slate-600">
+            {entries &&
+              (entries.length >= AUDIT_LOG_LIMIT
+                ? `Only the newest ${AUDIT_LOG_LIMIT} events are shown and exported. Choose a shorter period to get them all.`
+                : `${entries.length} ${entries.length === 1 ? 'event' : 'events'}`)}
+          </p>
           {entries && (
             <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
               <table className="w-full text-[12.5px]">
                 <thead>
                   <tr className="border-b border-slate-100 text-left text-[11px] font-semibold tracking-wide text-slate-500 uppercase">
-                    <th className="px-3 py-2">When</th>
-                    <th className="px-3 py-2">Actor</th>
-                    <th className="px-3 py-2">Action</th>
-                    <th className="px-3 py-2">Target</th>
+                    <th scope="col" className="px-3 py-2">
+                      When
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Actor
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Action
+                    </th>
+                    <th scope="col" className="px-3 py-2">
+                      Target
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -266,7 +290,7 @@ export function ReportsView({
                     <tr>
                       <td
                         colSpan={4}
-                        className="px-3 py-4 text-center text-slate-400"
+                        className="px-3 py-4 text-center text-slate-500"
                       >
                         No matching audit events.
                       </td>
@@ -278,7 +302,7 @@ export function ReportsView({
                         className="border-b border-slate-50 last:border-0"
                       >
                         <td className="px-3 py-2 whitespace-nowrap text-slate-500">
-                          {new Date(entry.createdAt).toLocaleString()}
+                          {formatMoment(entry.createdAt)}
                         </td>
                         <td className="px-3 py-2 text-slate-700">
                           {entry.actorEmail ?? '—'}

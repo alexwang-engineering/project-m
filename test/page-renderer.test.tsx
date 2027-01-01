@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { PageBlocks } from '@/components/page-renderer';
+import { PageBlocks, PageRenderer } from '@/components/page-renderer';
 
 describe('page file rendering', () => {
   it('offers authorised PDF preview and download separately', () => {
@@ -40,4 +40,22 @@ describe('page file rendering', () => {
       'https://storage.example/download',
     );
   });
+});
+
+it('gives a page one main heading, and a menu only when signed in', () => {
+  const page = {
+    id: 'p',
+    title: 'Fractions',
+    content: { schemaVersion: 1 as const, blocks: [] },
+  };
+  const { rerender } = render(<PageRenderer page={page} files={{}} signedIn />);
+  expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+  expect(screen.getAllByRole('link', { name: 'Resources' })).not.toHaveLength(
+    0,
+  );
+  rerender(<PageRenderer page={page} files={{}} signedIn={false} />);
+  expect(
+    screen.queryByRole('link', { name: 'Resources' }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
 });

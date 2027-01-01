@@ -24,6 +24,15 @@ interface AdminRosterProps {
   guardianLinks: readonly GuardianLink[];
 }
 
+/** People read these, the database keeps the short names. */
+const ROLE_LABEL = {
+  institution_admin: 'Administrator',
+  teacher: 'Teacher',
+  student: 'Student',
+  member: 'Member',
+  manager: 'Manager',
+} as const;
+
 const SYSTEM_ROLES = ['institution_admin', 'teacher', 'student'] as const;
 const MEMBERSHIP_ROLES = ['member', 'teacher', 'manager'] as const;
 
@@ -73,7 +82,7 @@ function ManageUserPanel({
       return;
     }
     setRoleReason('');
-    setMessage(`Granted ${role}.`);
+    setMessage(`Granted ${ROLE_LABEL[role]}.`);
   }
 
   async function handleAssignTag() {
@@ -128,7 +137,9 @@ function ManageUserPanel({
   }
 
   async function handleRevokeRole(currentRole: (typeof SYSTEM_ROLES)[number]) {
-    const reason = window.prompt(`Reason for revoking ${currentRole}:`);
+    const reason = window.prompt(
+      `Reason for revoking ${ROLE_LABEL[currentRole]}:`,
+    );
     if (!reason?.trim()) return;
     const key = `role:${currentRole}`;
     setBusy(key);
@@ -143,14 +154,14 @@ function ManageUserPanel({
     );
     setBusy(null);
     if (!result.ok) return setError(result.message);
-    setMessage(`Revoked ${currentRole}.`);
+    setMessage(`Revoked ${ROLE_LABEL[currentRole]}.`);
   }
 
   async function handleRevokeMembership(
     membership: AdminUser['tagMemberships'][number],
   ) {
     const reason = window.prompt(
-      `Reason for removing ${membership.tagName} · ${membership.role}:`,
+      `Reason for removing ${membership.tagName} · ${ROLE_LABEL[membership.role]}:`,
     );
     if (!reason?.trim()) return;
     const key = `tag:${membership.tagId}:${membership.role}`;
@@ -167,7 +178,9 @@ function ManageUserPanel({
     );
     setBusy(null);
     if (!result.ok) return setError(result.message);
-    setMessage(`Removed ${membership.tagName} · ${membership.role}.`);
+    setMessage(
+      `Removed ${membership.tagName} · ${ROLE_LABEL[membership.role]}.`,
+    );
   }
 
   async function handleLinkGuardian() {
@@ -195,7 +208,13 @@ function ManageUserPanel({
     setMessage('Guardian linked.');
   }
 
-  async function handleRevokeGuardian(linkId: string) {
+  async function handleRevokeGuardian(linkId: string, guardian: string) {
+    if (
+      !window.confirm(
+        `Stop ${guardian} from seeing the work and marks of ${user.email}?`,
+      )
+    )
+      return;
     setBusy(linkId);
     setError(null);
     setMessage(null);
@@ -224,7 +243,7 @@ function ManageUserPanel({
         >
           {SYSTEM_ROLES.map((r) => (
             <option key={r} value={r}>
-              {r}
+              {ROLE_LABEL[r]}
             </option>
           ))}
         </select>
@@ -274,7 +293,7 @@ function ManageUserPanel({
         >
           {MEMBERSHIP_ROLES.map((r) => (
             <option key={r} value={r}>
-              {r}
+              {ROLE_LABEL[r]}
             </option>
           ))}
         </select>
@@ -323,7 +342,7 @@ function ManageUserPanel({
                 {busy === key && (
                   <Loader2 size={11} className="mr-1 inline animate-spin" />
                 )}
-                Revoke {currentRole}
+                Revoke {ROLE_LABEL[currentRole]}
               </button>
             );
           })}
@@ -340,7 +359,7 @@ function ManageUserPanel({
                 {busy === key && (
                   <Loader2 size={11} className="mr-1 inline animate-spin" />
                 )}
-                Remove {membership.tagName} · {membership.role}
+                Remove {membership.tagName} · {ROLE_LABEL[membership.role]}
               </button>
             );
           })}
@@ -367,7 +386,9 @@ function ManageUserPanel({
             {!link.revokedAt && (
               <button
                 type="button"
-                onClick={() => handleRevokeGuardian(link.id)}
+                onClick={() =>
+                  handleRevokeGuardian(link.id, link.guardianEmail)
+                }
                 disabled={busy !== null}
                 className="rounded-md border border-red-200 px-2 py-1 text-[11px] font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
               >
@@ -408,8 +429,16 @@ function ManageUserPanel({
         </div>
       </div>
 
-      {error && <p className="text-[12px] text-red-600">{error}</p>}
-      {message && <p className="text-[12px] text-emerald-700">{message}</p>}
+      {error && (
+        <p role="alert" className="text-[12px] text-red-600">
+          {error}
+        </p>
+      )}
+      {message && (
+        <p role="status" className="text-[12px] text-emerald-700">
+          {message}
+        </p>
+      )}
     </div>
   );
 }
@@ -429,6 +458,7 @@ function UserRow({
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
         className="flex w-full items-center justify-between gap-4 px-4 py-3 text-left hover:bg-slate-50"
       >
         <div className="min-w-0 flex-1">
@@ -450,7 +480,7 @@ function UserRow({
                 key={`${role}:${index}`}
                 className="rounded-md bg-[#eef2fa] px-2 py-0.5 text-[10.5px] font-bold text-[#254889]"
               >
-                {role}
+                {ROLE_LABEL[role]}
               </span>
             ))}
             {user.tagMemberships.map((m, index) => (
@@ -458,7 +488,7 @@ function UserRow({
                 key={`${m.tagId}:${m.role}:${index}`}
                 className="rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10.5px] font-bold text-slate-500"
               >
-                {m.tagName} · {m.role}
+                {m.tagName} · {ROLE_LABEL[m.role]}
               </span>
             ))}
           </div>
@@ -488,19 +518,68 @@ function UserRow({
   );
 }
 
+/** Rows drawn at once. A whole school in one list makes the page slow to use. */
+const SHOWN = 100;
+
 export function AdminRoster({ users, tags, guardianLinks }: AdminRosterProps) {
+  const [query, setQuery] = useState('');
+  const [role, setRole] = useState('');
+  const needle = query.trim().toLowerCase();
+  const found = users.filter(
+    (user) =>
+      (role === '' ||
+        (role === 'disabled'
+          ? user.state !== 'active'
+          : user.systemRoles.some((held) => held === role))) &&
+      [user.email, ...user.tagMemberships.map((tag) => tag.tagName)].some(
+        (text) => text.toLowerCase().includes(needle),
+      ),
+  );
+  const shown = found.slice(0, SHOWN);
+
   return (
-    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      {users.map((user) => (
-        <UserRow
-          key={user.id}
-          user={user}
-          tags={tags}
-          guardianLinks={guardianLinks.filter(
-            (link) => link.pupilId === user.id,
-          )}
+    <>
+      <div className="mb-3 flex flex-wrap gap-2">
+        <input
+          type="search"
+          aria-label="Search the roster"
+          placeholder="Search by email or tag"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className={`${fieldClass} min-w-[200px] flex-1 bg-white`}
         />
-      ))}
-    </div>
+        <select
+          aria-label="Show accounts"
+          value={role}
+          onChange={(event) => setRole(event.target.value)}
+          className={`${fieldClass} bg-white`}
+        >
+          <option value="">Everyone</option>
+          {SYSTEM_ROLES.map((r) => (
+            <option key={r} value={r}>
+              {ROLE_LABEL[r]}
+            </option>
+          ))}
+          <option value="disabled">Disabled accounts</option>
+        </select>
+      </div>
+      <p role="status" className="mb-3 text-[12.5px] text-slate-600">
+        {found.length > SHOWN
+          ? `Showing the first ${SHOWN} of ${found.length}. Search to find the others.`
+          : `${found.length} of ${users.length} accounts`}
+      </p>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        {shown.map((user) => (
+          <UserRow
+            key={user.id}
+            user={user}
+            tags={tags}
+            guardianLinks={guardianLinks.filter(
+              (link) => link.pupilId === user.id,
+            )}
+          />
+        ))}
+      </div>
+    </>
   );
 }
