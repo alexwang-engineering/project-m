@@ -500,8 +500,12 @@ function StudentTimetable({ items }: { items: readonly CalendarItem[] }) {
         <div>
           <p className="text-xs font-bold tracking-wide text-brand-600 uppercase">Lessons and deadlines</p>
           <h2 id="timetable-heading" className="mt-1 text-xl font-bold tracking-tight text-slate-950">
-            Your timetable
+            Example timetable
           </h2>
+          <p className="mt-1 max-w-prose text-sm text-slate-600">
+            These lessons are a sample, not your own. The school timetable is not connected yet. Your
+            deadlines below are real.
+          </p>
         </div>
         <div className="flex items-center gap-3">
           <div className="flex rounded-lg border border-slate-200 bg-white p-1" aria-label="Timetable week">
@@ -526,7 +530,7 @@ function StudentTimetable({ items }: { items: readonly CalendarItem[] }) {
       <div
         className="overflow-x-auto rounded-xl border border-slate-200 bg-white"
         role="region"
-        aria-label={`Week ${week} timetable, scrollable horizontally`}
+        aria-label={`Example week ${week} timetable, scrollable horizontally`}
         tabIndex={0}
       >
         <table className="w-full min-w-[1050px] table-fixed border-collapse text-left">

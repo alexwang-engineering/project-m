@@ -137,4 +137,18 @@ describe('Dashboard', () => {
     expect(screen.queryByText('No new tag updates.')).not.toBeInTheDocument();
     expect(bell).toHaveFocus();
   });
+
+  it('tells a student that the built-in timetable is only an example', () => {
+    render(
+      <Dashboard
+        pages={[]}
+        updates={[]}
+        currentUser={{ email: 'a@school.test', role: 'student' }}
+      />,
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Example timetable' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/not your own/)).toBeInTheDocument();
+  });
 });
