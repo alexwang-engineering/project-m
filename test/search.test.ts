@@ -8,8 +8,17 @@ describe('search trust boundary', () => {
   it('rejects malformed and oversized input before touching the database', async () => {
     const unusedClient = {} as SupabaseClient<Database>;
 
-    await expect(search(unusedClient, null)).resolves.toEqual([]);
-    await expect(search(unusedClient, { query: 'maths' })).resolves.toEqual([]);
-    await expect(search(unusedClient, 'x'.repeat(201))).resolves.toEqual([]);
+    await expect(search(unusedClient, null)).resolves.toEqual({
+      ok: true,
+      results: [],
+    });
+    await expect(search(unusedClient, { query: 'maths' })).resolves.toEqual({
+      ok: true,
+      results: [],
+    });
+    await expect(search(unusedClient, 'x'.repeat(201))).resolves.toEqual({
+      ok: true,
+      results: [],
+    });
   });
 });

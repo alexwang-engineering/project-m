@@ -34,31 +34,44 @@ const KIND_LABEL: Record<SearchResultKind, string> = {
   event: 'Event',
 };
 
+interface Answer {
+  readonly query: string;
+  readonly results: readonly SearchResult[];
+  readonly message: string | null;
+}
+
 export function SearchBox() {
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<readonly SearchResult[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [latest, setLatest] = useState<Answer | null>(null);
   const [open, setOpen] = useState(false);
   const containerRef = useClickOutside<HTMLDivElement>(() => setOpen(false));
 
+  const trimmed = query.trim();
+  const searchable = trimmed.length >= 2;
+  // An answer only counts for the exact words it was asked for, so results
+  // for an earlier query are never shown under a newer one.
+  const answer = latest?.query === trimmed ? latest : null;
+  const loading = searchable && answer === null;
+  const results = answer?.results ?? [];
+
   useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 2) return;
+    if (!searchable) return;
     let cancelled = false;
+    const show = (results: readonly SearchResult[], message: string | null) => {
+      if (!cancelled) setLatest({ query: trimmed, results, message });
+    };
     const timer = setTimeout(() => {
-      setLoading(true);
-      searchAction(trimmed).then((found) => {
-        if (!cancelled) {
-          setResults(found);
-          setLoading(false);
-        }
-      });
+      searchAction(trimmed).then(
+        (found) =>
+          found.ok ? show(found.results, null) : show([], found.message),
+        () => show([], 'Search is not available right now. Try again soon.'),
+      );
     }, DEBOUNCE_MS);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [trimmed, searchable]);
 
   return (
     <div className="relative" ref={containerRef}>
@@ -86,15 +99,18 @@ export function SearchBox() {
         )}
       </div>
 
-      {open && query.trim().length >= 2 && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="absolute top-9 right-0 z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg"
-        >
-          {results.length === 0 && !loading ? (
-            <p className="px-2.5 py-3 text-[12.5px] text-slate-400">
-              No results.
+      <p role="status" className="sr-only">
+        {open && answer
+          ? (answer.message ??
+            (results.length === 1 ? '1 result' : `${results.length} results`))
+          : ''}
+      </p>
+
+      {open && answer && (
+        <div className="absolute top-9 right-0 z-50 max-h-[360px] w-[320px] overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
+          {results.length === 0 ? (
+            <p className="px-2.5 py-3 text-[12.5px] text-slate-500">
+              {answer.message ?? 'No results.'}
             </p>
           ) : (
             results.map((result) => {

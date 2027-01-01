@@ -17,6 +17,10 @@ export interface SearchResult {
   readonly href: string;
 }
 
+export type SearchOutcome =
+  | { readonly ok: true; readonly results: readonly SearchResult[] }
+  | { readonly ok: false; readonly message: string };
+
 const PER_TABLE_LIMIT = 8;
 const MAX_QUERY_LENGTH = 200;
 
@@ -32,16 +36,21 @@ const MAX_QUERY_LENGTH = 200;
 export async function search(
   client: Client,
   query: unknown,
-): Promise<readonly SearchResult[]> {
-  if (typeof query !== 'string') return [];
+): Promise<SearchOutcome> {
+  if (typeof query !== 'string') return { ok: true, results: [] };
   const trimmed = query.trim();
-  if (trimmed.length < 2 || trimmed.length > MAX_QUERY_LENGTH) return [];
+  if (trimmed.length < 2 || trimmed.length > MAX_QUERY_LENGTH)
+    return { ok: true, results: [] };
 
   const { data: permitted, error: quotaError } = await client.rpc(
     'consume_search_quota',
   );
   if (quotaError) throw quotaError;
-  if (!permitted) return [];
+  if (!permitted)
+    return {
+      ok: false,
+      message: 'Too many searches just now. Wait a minute, then try again.',
+    };
 
   const [pages, assignments, quizzes, announcements, events] =
     await Promise.all([
@@ -129,5 +138,5 @@ export async function search(
       href: '/calendar',
     })),
   ];
-  return results;
+  return { ok: true, results };
 }
