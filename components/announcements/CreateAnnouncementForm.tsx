@@ -17,6 +17,9 @@ interface CreateAnnouncementFormProps {
   readonly isAdmin: boolean;
 }
 
+/** What the server accepts. */
+const BODY_LIMIT = 4000;
+
 const fieldClass =
   'rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12.5px] text-slate-800 outline-none focus:border-brand-400';
 
@@ -73,6 +76,7 @@ export function CreateAnnouncementForm({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Announcement title"
+          maxLength={240}
           className={`${fieldClass} w-full`}
         />
         <textarea
@@ -81,8 +85,14 @@ export function CreateAnnouncementForm({
           onChange={(e) => setBody(e.target.value)}
           placeholder="What do you want to say?"
           rows={3}
+          maxLength={BODY_LIMIT}
           className={`${fieldClass} w-full resize-y`}
         />
+        {body.length > BODY_LIMIT * 0.8 && (
+          <p role="status" className="text-[12px] text-slate-600">
+            {BODY_LIMIT - body.length} characters left.
+          </p>
+        )}
 
         {isAdmin && (
           <label className="flex items-center gap-2 text-[12.5px] font-medium text-slate-600">
@@ -122,9 +132,15 @@ export function CreateAnnouncementForm({
           </button>
         </div>
       </div>
-      {error && <p className="mt-2 text-[12px] text-red-600">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-[12px] text-red-600">
+          {error}
+        </p>
+      )}
       {message && (
-        <p className="mt-2 text-[12px] text-emerald-700">{message}</p>
+        <p role="status" className="mt-2 text-[12px] text-emerald-700">
+          {message}
+        </p>
       )}
     </div>
   );
