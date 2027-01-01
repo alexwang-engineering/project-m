@@ -226,3 +226,46 @@ it('closes the block menu with Escape, and shows a save error in full', async ()
     'Your version is kept in this browser.',
   );
 });
+
+it('shows the restored text in the fields, not the old text', async () => {
+  const stored = new Map([
+    [
+      'project-m:page-recovery:p1:3',
+      JSON.stringify({
+        pageId: 'p1',
+        baseVersion: 3,
+        savedAt: '2026-12-30T12:00:00Z',
+        title: 'Fractions',
+        slug: 'fractions',
+        tagIds: ['t1'],
+        blocks: [{ id: 'b1', type: 'paragraph', html: 'Halves and thirds' }],
+      }),
+    ],
+  ]);
+  vi.stubGlobal('localStorage', {
+    get length() {
+      return stored.size;
+    },
+    key: (index: number) => [...stored.keys()][index] ?? null,
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => stored.set(key, value),
+    removeItem: (key: string) => stored.delete(key),
+  });
+  const user = userEvent.setup();
+  render(<PageEditor writableTags={tags} initial={existing} />);
+  await user.click(
+    await screen.findByRole('button', { name: 'Restore draft' }),
+  );
+  expect(screen.getByText('Halves and thirds')).toBeInTheDocument();
+  vi.unstubAllGlobals();
+});
+
+it('turns what is typed as an address into one the server accepts', async () => {
+  const user = userEvent.setup();
+  render(<PageEditor writableTags={tags} initial={existing} />);
+  const slug = screen.getByLabelText('Page URL slug');
+  await user.clear(slug);
+  await user.type(slug, 'Équations & Maths 1');
+  await user.tab();
+  expect(slug).toHaveValue('equations-maths-1');
+});

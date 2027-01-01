@@ -46,6 +46,7 @@ import { attempt } from '@/lib/attempt';
 import { TagPicker } from '@/components/ui/TagPicker';
 import { useLeaveWarning } from '@/lib/leave-warning';
 import { useClickOutside } from '@/lib/use-click-outside';
+import { formatMoment } from '@/lib/relative-time';
 
 export interface EditorTag {
   readonly id: string;
@@ -69,6 +70,8 @@ export interface PageEditorProps {
 
 function slugify(text: string): string {
   const slug = text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
@@ -145,6 +148,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
   const [mpxBusy, setMpxBusy] = useState(false);
   const [mpxError, setMpxError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState<PageRecovery | null>(null);
+  const [editorKey, setEditorKey] = useState(0);
   const [recoveryReady, setRecoveryReady] = useState(false);
   /** What the server has. Compared with `signature` to know what is unsaved. */
   const [cleanSignature, setCleanSignature] = useState(() =>
@@ -380,6 +384,8 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     setSlugTouched(true);
     setTagIds(new Set(recovery.tagIds));
     setBlocks([...recovery.blocks]);
+    // The text fields read their text once, so they have to start again.
+    setEditorKey((key) => key + 1);
     setRecovery(null);
     setRecoveryReady(true);
   }
@@ -594,10 +600,10 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
           >
             <p className="font-semibold">Unsaved browser draft found</p>
             <p className="mt-1 text-[12.5px]">
-              Saved {new Date(recovery.savedAt).toLocaleString()} from version{' '}
-              {recovery.baseVersion ?? 'new'}.
+              You changed this page on {formatMoment(recovery.savedAt)} and did
+              not save it.
               {recovery.baseVersion !== version &&
-                ` The server is now version ${version ?? 'new'}, so review before saving.`}
+                ' The page has been saved again since then, so read it through before you save.'}
             </p>
             <div className="mt-3 flex gap-2">
               <button
@@ -655,6 +661,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
                 setSlugTouched(true);
                 setSlug(e.target.value);
               }}
+              onBlur={() => setSlug((current) => slugify(current || title))}
               className="flex-1 rounded border-none bg-slate-50 px-2 py-1 font-mono outline-none focus:bg-slate-100"
             />
           </div>
@@ -730,7 +737,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
         <div className="flex flex-col gap-3">
           {blocks.map((block, index) => (
             <BlockEditor
-              key={block.id}
+              key={`${editorKey}-${block.id}`}
               block={block}
               pageId={pageId}
               pendingImportFile={pendingImportFiles.get(block.id)}
