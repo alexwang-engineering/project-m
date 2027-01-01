@@ -1,22 +1,26 @@
 const RELATIVE_TIME = new Intl.RelativeTimeFormat('en-GB', { numeric: 'auto' });
-const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number][] = [
-  ['year', 60 * 60 * 24 * 365],
-  ['month', 60 * 60 * 24 * 30],
-  ['week', 60 * 60 * 24 * 7],
-  ['day', 60 * 60 * 24],
-  ['hour', 60 * 60],
-  ['minute', 60],
-];
+/** Each unit with its length in seconds, and the count at which the next unit takes over. */
+const RELATIVE_UNITS: readonly [Intl.RelativeTimeFormatUnit, number, number][] =
+  [
+    ['second', 1, 60],
+    ['minute', 60, 60],
+    ['hour', 60 * 60, 24],
+    ['day', 60 * 60 * 24, 7],
+    ['week', 60 * 60 * 24 * 7, 5],
+    ['month', 60 * 60 * 24 * 30, 12],
+    ['year', 60 * 60 * 24 * 365, Infinity],
+  ];
 
 /** Formats an ISO timestamp relative to now, e.g. "in 3 days" or "2 hours ago". */
 export function formatRelativeTime(iso: string): string {
   const deltaSeconds = (new Date(iso).getTime() - Date.now()) / 1000;
-  for (const [unit, unitSeconds] of RELATIVE_UNITS) {
-    if (Math.abs(deltaSeconds) >= unitSeconds) {
-      return RELATIVE_TIME.format(Math.round(deltaSeconds / unitSeconds), unit);
-    }
-  }
-  return RELATIVE_TIME.format(Math.round(deltaSeconds), 'second');
+  // Judged after rounding, so 59.7 minutes reads "1 hour", never "60 minutes".
+  const [unit, size] =
+    RELATIVE_UNITS.find(
+      ([, seconds, limit]) =>
+        Math.abs(Math.round(deltaSeconds / seconds)) < limit,
+    ) ?? RELATIVE_UNITS[0]!;
+  return RELATIVE_TIME.format(Math.round(deltaSeconds / size), unit);
 }
 
 const SCHOOL_HOUR = new Intl.DateTimeFormat('en-GB', {
