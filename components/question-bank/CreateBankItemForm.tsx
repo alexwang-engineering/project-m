@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Loader2, Plus, Trash2 } from 'lucide-react';
 
 import { createBankItemAction } from '@/app/actions/question-bank';
+import { CHOICE_IDS, nextChoiceId } from '@/lib/choice-ids';
 
 interface EditorTag {
   readonly id: string;
@@ -20,7 +21,6 @@ interface ChoiceDraft {
   label: string;
 }
 
-const CHOICE_IDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const fieldClass =
   'rounded-lg border border-slate-200 px-2.5 py-1.5 text-[12.5px] text-slate-800 outline-none focus:border-brand-400';
 
@@ -127,7 +127,7 @@ export function CreateBankItemForm({
             type="button"
             onClick={() =>
               setChoices((prev) => {
-                const nextId = CHOICE_IDS[prev.length];
+                const nextId = nextChoiceId(prev);
                 return nextId ? [...prev, { id: nextId, label: '' }] : prev;
               })
             }

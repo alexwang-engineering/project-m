@@ -7,6 +7,7 @@ import { Loader2, Plus, Trash2 } from 'lucide-react';
 import { createQuizAction } from '@/app/actions/quizzes';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
+import { CHOICE_IDS, nextChoiceId } from '@/lib/choice-ids';
 
 interface EditorTag {
   readonly id: string;
@@ -41,8 +42,6 @@ interface QuestionDraft {
   /** Set when this question was added via "add from bank" (ADR-014) - its content is read-only here and resolved server-side from the bank item's current row, not from what's displayed. */
   bankItemId: string | null;
 }
-
-const CHOICE_IDS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
 function newQuestionDraft(key: string): QuestionDraft {
   return {
@@ -431,7 +430,7 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
                       type="button"
                       onClick={() =>
                         updateQuestion(question.key, (q) => {
-                          const nextId = CHOICE_IDS[q.choices.length];
+                          const nextId = nextChoiceId(q.choices);
                           return nextId
                             ? {
                                 ...q,
