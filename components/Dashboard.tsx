@@ -592,7 +592,7 @@ function StudentTimetable({ items }: { items: readonly CalendarItem[] }) {
           No deadlines are scheduled yet.
         </div>
       ) : (
-        <div className="mt-3 grid gap-px overflow-hidden rounded-xl border border-slate-200 bg-slate-200 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {items.map((item) => {
             const href =
               item.kind === 'assignment'
@@ -602,7 +602,7 @@ function StudentTimetable({ items }: { items: readonly CalendarItem[] }) {
                   : '/calendar';
             const starts = new Date(item.at);
             return (
-              <Link key={`${item.kind}:${item.id}`} href={href} className="group bg-white p-5 hover:bg-brand-50/40">
+              <Link key={`${item.kind}:${item.id}`} href={href} className="group rounded-xl border border-slate-200 bg-white p-5 hover:bg-brand-50/40">
                 <div className="flex items-center justify-between gap-3 text-xs font-semibold text-slate-500">
                   <span className="flex items-center gap-1.5">
                     <CalendarDays size={15} aria-hidden="true" />
