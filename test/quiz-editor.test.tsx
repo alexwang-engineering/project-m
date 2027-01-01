@@ -48,3 +48,17 @@ describe('quiz editor', () => {
     expect(ids).toEqual(['a', 'c', 'b']);
   });
 });
+
+it('says what is still missing, such as a correct answer that was removed', async () => {
+  const user = userEvent.setup();
+  render(<QuizEditor writableTags={[tag]} bankItems={[]} />);
+  expect(screen.getByText('Give the quiz a title.')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '+ Add choice' }));
+  await user.click(
+    screen.getAllByRole('button', { name: 'Remove choice' })[0]!,
+  );
+  expect(
+    screen.getByText('Question 1: mark the correct answer.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Create quiz' })).toBeDisabled();
+});

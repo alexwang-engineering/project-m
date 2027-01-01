@@ -10,6 +10,8 @@ import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { CHOICE_IDS, nextChoiceId } from '@/lib/choice-ids';
 import { attempt } from '@/lib/attempt';
 import { TagPicker } from '@/components/ui/TagPicker';
+import { FormProblems } from '@/components/ui/FormProblems';
+import { useLeaveWarning } from '@/lib/leave-warning';
 
 interface EditorTag {
   readonly id: string;
@@ -72,6 +74,21 @@ function bankQuestionDraft(key: string, item: BankItemOption): QuestionDraft {
   };
 }
 
+function questionProblems(q: QuestionDraft): string[] {
+  const labels = q.choices.map((choice) => choice.label.trim().toLowerCase());
+  return [
+    ...(q.prompt.trim() ? [] : ['write the question.']),
+    ...(labels.every(Boolean) ? [] : ['fill in every choice.']),
+    ...(new Set(labels.filter(Boolean)).size < labels.filter(Boolean).length
+      ? ['two choices are the same.']
+      : []),
+    ...(q.correctChoiceIds.length > 0 ? [] : ['mark the correct answer.']),
+    ...(Number.isInteger(q.weight) && q.weight >= 1 && q.weight <= 100
+      ? []
+      : ['points must be a whole number from 1 to 100.']),
+  ];
+}
+
 const fieldClass =
   'w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] text-slate-800 outline-none focus:border-brand-400';
 
@@ -107,20 +124,20 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSave =
-    title.trim() !== '' &&
-    tagIds.size > 0 &&
-    questions.length > 0 &&
-    questions.every(
-      (q) =>
-        q.prompt.trim() !== '' &&
-        q.choices.every((c) => c.label.trim() !== '') &&
-        q.correctChoiceIds.length > 0 &&
-        Number.isInteger(q.weight) &&
-        q.weight >= 1 &&
-        q.weight <= 100,
-    ) &&
-    !saving;
+  const missing = [
+    ...(title.trim() ? [] : ['Give the quiz a title.']),
+    ...(tagIds.size > 0 ? [] : ['Choose who can see it.']),
+    ...questions.flatMap((question, index) =>
+      questionProblems(question).map(
+        (problem) => `Question ${index + 1}: ${problem}`,
+      ),
+    ),
+  ];
+  const canSave = missing.length === 0 && !saving;
+  useLeaveWarning(
+    !saving &&
+      (title.trim() !== '' || questions.some((q) => q.prompt.trim() !== '')),
+  );
 
   function updateQuestion(
     key: string,
@@ -175,11 +192,6 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
         title="New quiz"
         actions={
           <>
-            {error && (
-              <p className="max-w-[280px] truncate text-[12px] text-red-600">
-                {error}
-              </p>
-            )}
             <button
               type="button"
               onClick={handleSave}
@@ -198,6 +210,7 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
         tabIndex={-1}
         className="mx-auto max-w-[960px] px-4 pt-10 pb-32 sm:px-8"
       >
+        <FormProblems error={error} missing={missing} />
         <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <input
             aria-label="Quiz title"

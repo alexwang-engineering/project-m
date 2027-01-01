@@ -13,6 +13,9 @@ import type {
 } from '@/lib/content/assignments';
 import { attempt } from '@/lib/attempt';
 import { TagPicker } from '@/components/ui/TagPicker';
+import { FormProblems } from '@/components/ui/FormProblems';
+import { useLeaveWarning } from '@/lib/leave-warning';
+import { isPast } from '@/lib/relative-time';
 
 interface EditorTag {
   readonly id: string;
@@ -53,11 +56,19 @@ export function AssignmentEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSave =
-    title.trim() !== '' &&
-    tagIds.size > 0 &&
-    (!selectedOnly || studentIds.size > 0) &&
-    !saving;
+  const missing = [
+    ...(title.trim() ? [] : ['Give the assignment a title.']),
+    ...(tagIds.size > 0 ? [] : ['Choose who can see it.']),
+    ...(selectedOnly && studentIds.size === 0
+      ? ['Select at least one pupil.']
+      : []),
+    ...(dueAt && availableFrom && dueAt <= availableFrom
+      ? ['The due date must be after the date it becomes available.']
+      : []),
+    ...(dueAt && isPast(dueAt) ? ['The due date is in the past.'] : []),
+  ];
+  const canSave = missing.length === 0 && !saving;
+  useLeaveWarning(!saving && title.trim() !== '');
   const matchingStudents = assignableStudents.filter((student) =>
     student.tagIds.some((id) => tagIds.has(id)),
   );
@@ -118,11 +129,6 @@ export function AssignmentEditor({
         title="New assignment"
         actions={
           <>
-            {error && (
-              <p className="max-w-[280px] truncate text-[12px] text-red-600">
-                {error}
-              </p>
-            )}
             <button
               type="button"
               onClick={handleCreate}
@@ -141,6 +147,7 @@ export function AssignmentEditor({
         tabIndex={-1}
         className="mx-auto max-w-[760px] px-8 pt-9 pb-32"
       >
+        <FormProblems error={error} missing={missing} />
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <input
             aria-label="Assignment title"
