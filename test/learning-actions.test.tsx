@@ -25,6 +25,19 @@ const submission = {
   gradeReleasedAt: '2026-08-08T13:00:00Z',
 };
 
+const labReport = {
+  id: 'a1',
+  title: 'Lab report',
+  dueAt: null,
+  allowResubmission: false,
+  tags: [],
+  hasSubmitted: false,
+  instructions: null,
+  lifecycle: 'published' as const,
+  availableFrom: null,
+  closedAt: null,
+};
+
 describe('role-sensitive learning actions', () => {
   it('hides authoring actions from students', () => {
     render(<AssignmentsView assignments={[]} canCreate={false} />);
@@ -56,25 +69,7 @@ describe('role-sensitive learning actions', () => {
 
   it('lets a student reach the file picker with the keyboard', async () => {
     const user = userEvent.setup();
-    render(
-      <AssignmentsView
-        canCreate={false}
-        assignments={[
-          {
-            id: 'a1',
-            title: 'Lab report',
-            dueAt: null,
-            allowResubmission: false,
-            tags: [],
-            hasSubmitted: false,
-            instructions: null,
-            lifecycle: 'published',
-            availableFrom: null,
-            closedAt: null,
-          },
-        ]}
-      />,
-    );
+    render(<AssignmentsView canCreate={false} assignments={[labReport]} />);
     const picker = screen.getByLabelText('Choose a file');
     // `display: none` (Tailwind's "hidden") would take it out of the tab order.
     expect(picker).not.toHaveClass('hidden');
@@ -267,4 +262,24 @@ describe('role-sensitive learning actions', () => {
       screen.getByRole('button', { name: 'Save extension' }),
     ).toBeDisabled();
   });
+});
+
+it('refuses a file the school cannot accept before uploading it', async () => {
+  const user = userEvent.setup({ applyAccept: false });
+  render(<AssignmentsView canCreate={false} assignments={[labReport]} />);
+  await user.upload(
+    screen.getByLabelText('Choose a file'),
+    new File(['x'], 'essay.docx'),
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'essay.docx is not a PDF or MPX file',
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Submit' }),
+  ).not.toBeInTheDocument();
+  await user.upload(
+    screen.getByLabelText('Choose a file'),
+    new File(['x'], 'essay.pdf', { type: 'application/pdf' }),
+  );
+  expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
 });

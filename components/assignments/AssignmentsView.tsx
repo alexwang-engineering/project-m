@@ -15,6 +15,7 @@ import { sha256Hex } from '@/lib/files/client-hash';
 import { waitForFileReady } from '@/lib/files/poll-status';
 import type { AssignmentSummary } from '@/lib/content/assignments';
 import { attempt } from '@/lib/attempt';
+import { submissionProblem } from '@/lib/files/submission-check';
 
 interface AssignmentsViewProps {
   assignments: readonly AssignmentSummary[];
@@ -26,6 +27,7 @@ type SubmissionStep =
 
 type SubmissionState =
   | { readonly status: 'idle' }
+  | { readonly status: 'refused'; readonly message: string }
   | { readonly status: 'selected'; readonly file: File }
   | {
       readonly status: 'working';
@@ -190,19 +192,25 @@ function AssignmentCard({
           />
           <label className="focus-within:outline-brand-600 hover:border-brand-500 hover:text-brand-600 relative flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 text-[12.5px] font-medium text-slate-600 transition focus-within:outline-2 focus-within:outline-offset-2">
             <FileUp size={15} strokeWidth={2} />
-            {state.status === 'idle' ? 'Choose a file' : state.file.name}
+            {'file' in state ? state.file.name : 'Choose a file'}
             <input
               type="file"
               accept=".pdf,.mpx,application/pdf,application/zip"
               className="sr-only"
               disabled={working}
-              onChange={(event) =>
-                onSelectFile(event.target.files?.[0] ?? null)
-              }
+              onChange={(event) => {
+                onSelectFile(event.target.files?.[0] ?? null);
+                // So that the same file, once corrected, can be chosen again.
+                event.target.value = '';
+              }}
             />
           </label>
 
-          {state.status !== 'idle' && (
+          <p className="text-[11.5px] text-slate-500">
+            PDF or MPX, up to 25 MB.
+          </p>
+
+          {'file' in state && (
             <button
               type="button"
               onClick={onSubmit}
@@ -226,8 +234,10 @@ function AssignmentCard({
             </button>
           )}
 
-          {state.status === 'error' && (
-            <p className="text-[11.5px] text-[#c2483a]">{state.message}</p>
+          {'message' in state && (
+            <p role="alert" className="text-[12px] text-[#c2483a]">
+              {state.message}
+            </p>
           )}
         </div>
       )}
@@ -248,9 +258,14 @@ export default function AssignmentsView({
   }
 
   function handleSelectFile(assignmentId: string, file: File | null) {
+    const problem = file && submissionProblem(file);
     setStates((prev) => ({
       ...prev,
-      [assignmentId]: file ? { status: 'selected', file } : { status: 'idle' },
+      [assignmentId]: problem
+        ? { status: 'refused', message: problem }
+        : file
+          ? { status: 'selected', file }
+          : { status: 'idle' },
     }));
   }
 
