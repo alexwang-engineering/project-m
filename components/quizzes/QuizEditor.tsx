@@ -2,13 +2,24 @@
 
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState } from 'react';
-import { Loader2, Plus, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Loader2,
+  Plus,
+  Trash2,
+  type LucideIcon,
+} from 'lucide-react';
 
 import { createQuizAction } from '@/app/actions/quizzes';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
 import { CHOICE_IDS, nextChoiceId } from '@/lib/choice-ids';
 import { attempt } from '@/lib/attempt';
+import { TagPicker } from '@/components/ui/TagPicker';
+import { FormProblems } from '@/components/ui/FormProblems';
+import { useLeaveWarning } from '@/lib/leave-warning';
 
 interface EditorTag {
   readonly id: string;
@@ -71,8 +82,50 @@ function bankQuestionDraft(key: string, item: BankItemOption): QuestionDraft {
   };
 }
 
+function questionProblems(q: QuestionDraft): string[] {
+  const labels = q.choices.map((choice) => choice.label.trim().toLowerCase());
+  return [
+    ...(q.prompt.trim() ? [] : ['write the question.']),
+    ...(labels.every(Boolean) ? [] : ['fill in every choice.']),
+    ...(new Set(labels.filter(Boolean)).size < labels.filter(Boolean).length
+      ? ['two choices are the same.']
+      : []),
+    ...(q.correctChoiceIds.length > 0 ? [] : ['mark the correct answer.']),
+    ...(Number.isInteger(q.weight) && q.weight >= 1 && q.weight <= 100
+      ? []
+      : ['points must be a whole number from 1 to 100.']),
+  ];
+}
+
 const fieldClass =
   'w-full rounded-lg border border-slate-200 px-3 py-2 text-[14px] text-slate-800 outline-none focus:border-brand-400';
+
+function QuestionButton({
+  label,
+  number,
+  icon: Icon,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  number: number;
+  icon: LucideIcon;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={`${label} question ${number}`}
+      title={label}
+      className="mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30"
+    >
+      <Icon size={14} strokeWidth={2.4} />
+    </button>
+  );
+}
 
 export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
   const router = useRouter();
@@ -100,26 +153,42 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
   function nextQuestionKey(): string {
     return `${questionIdPrefix}-q${questionCounter.current++}`;
   }
+  function moveQuestion(index: number, step: -1 | 1) {
+    setQuestions((prev) => {
+      const moved = prev[index];
+      if (!moved || !prev[index + step]) return prev;
+      return prev.toSpliced(index, 1).toSpliced(index + step, 0, moved);
+    });
+  }
+  function duplicateQuestion(index: number) {
+    const key = nextQuestionKey();
+    setQuestions((prev) => {
+      const original = prev[index];
+      return original
+        ? prev.toSpliced(index + 1, 0, { ...original, key })
+        : prev;
+    });
+  }
   function newQuestion(): QuestionDraft {
     return newQuestionDraft(nextQuestionKey());
   }
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const canSave =
-    title.trim() !== '' &&
-    tagIds.size > 0 &&
-    questions.length > 0 &&
-    questions.every(
-      (q) =>
-        q.prompt.trim() !== '' &&
-        q.choices.every((c) => c.label.trim() !== '') &&
-        q.correctChoiceIds.length > 0 &&
-        Number.isInteger(q.weight) &&
-        q.weight >= 1 &&
-        q.weight <= 100,
-    ) &&
-    !saving;
+  const missing = [
+    ...(title.trim() ? [] : ['Give the quiz a title.']),
+    ...(tagIds.size > 0 ? [] : ['Choose who can see it.']),
+    ...questions.flatMap((question, index) =>
+      questionProblems(question).map(
+        (problem) => `Question ${index + 1}: ${problem}`,
+      ),
+    ),
+  ];
+  const canSave = missing.length === 0 && !saving;
+  useLeaveWarning(
+    !saving &&
+      (title.trim() !== '' || questions.some((q) => q.prompt.trim() !== '')),
+  );
 
   function updateQuestion(
     key: string,
@@ -174,11 +243,6 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
         title="New quiz"
         actions={
           <>
-            {error && (
-              <p className="max-w-[280px] truncate text-[12px] text-red-600">
-                {error}
-              </p>
-            )}
             <button
               type="button"
               onClick={handleSave}
@@ -197,6 +261,7 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
         tabIndex={-1}
         className="mx-auto max-w-[960px] px-4 pt-10 pb-32 sm:px-8"
       >
+        <FormProblems error={error} missing={missing} />
         <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <input
             aria-label="Quiz title"
@@ -248,37 +313,12 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
               </select>
             </label>
           </div>
-          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-            {writableTags.length === 0 && (
-              <p className="text-[12.5px] text-slate-400">
-                You have no tags you can publish to.
-              </p>
-            )}
-            {writableTags.map((tag) => {
-              const active = tagIds.has(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() =>
-                    setTagIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(tag.id)) next.delete(tag.id);
-                      else next.add(tag.id);
-                      return next;
-                    })
-                  }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
-                    active
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
+          <TagPicker
+            tags={writableTags}
+            selected={tagIds}
+            onChange={setTagIds}
+            className="border-t border-slate-100 pt-3"
+          />
         </div>
 
         <div className="flex flex-col gap-4">
@@ -289,8 +329,8 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
                 key={question.key}
                 className="rounded-xl border border-slate-200 bg-white p-4"
               >
-                <div className="mb-3 flex items-start justify-between gap-3">
-                  <div className="flex-1">
+                <div className="mb-3 flex flex-wrap items-start justify-end gap-1">
+                  <div className="w-full sm:w-auto sm:flex-1">
                     {fromBank && (
                       <p className="text-brand-600 mb-1 text-[10.5px] font-bold tracking-wide uppercase">
                         From question bank
@@ -310,6 +350,27 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
                       className={`${fieldClass} font-medium ${fromBank ? 'bg-slate-50 text-slate-500' : ''}`}
                     />
                   </div>
+                  <QuestionButton
+                    label="Move up"
+                    number={qIndex + 1}
+                    icon={ArrowUp}
+                    disabled={qIndex === 0}
+                    onClick={() => moveQuestion(qIndex, -1)}
+                  />
+                  <QuestionButton
+                    label="Move down"
+                    number={qIndex + 1}
+                    icon={ArrowDown}
+                    disabled={qIndex === questions.length - 1}
+                    onClick={() => moveQuestion(qIndex, 1)}
+                  />
+                  <QuestionButton
+                    label="Duplicate"
+                    number={qIndex + 1}
+                    icon={Copy}
+                    disabled={fromBank}
+                    onClick={() => duplicateQuestion(qIndex)}
+                  />
                   <button
                     type="button"
                     onClick={() =>
@@ -495,15 +556,18 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
                   </span>
                   <button
                     type="button"
+                    disabled={questions.some((q) => q.bankItemId === item.id)}
                     onClick={() =>
                       setQuestions((prev) => [
                         ...prev,
                         bankQuestionDraft(nextQuestionKey(), item),
                       ])
                     }
-                    className="text-brand-600 hover:text-brand-700 flex-shrink-0 text-[12px] font-semibold"
+                    className="text-brand-600 hover:text-brand-700 flex-shrink-0 text-[12px] font-semibold disabled:text-slate-500"
                   >
-                    + Add
+                    {questions.some((q) => q.bankItemId === item.id)
+                      ? 'Added'
+                      : '+ Add'}
                   </button>
                 </div>
               ))

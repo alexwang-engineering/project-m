@@ -4,11 +4,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
 import type { EditorDocumentV1 } from '@/lib/content/schema';
+import { MAX_SUBMISSION_BYTES } from '@/lib/files/submission-check';
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA256 = /^[0-9a-f]{64}$/;
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const DOWNLOAD_TTL_SECONDS = 60;
 
 type Client = SupabaseClient<Database>;
@@ -160,7 +160,7 @@ export async function beginFileUpload(
   if (
     !Number.isSafeInteger(value.sizeBytes) ||
     (value.sizeBytes as number) < 1 ||
-    (value.sizeBytes as number) > MAX_FILE_BYTES
+    (value.sizeBytes as number) > MAX_SUBMISSION_BYTES
   ) {
     return invalid('File size must be between 1 byte and 25 MiB.');
   }
@@ -210,7 +210,7 @@ export async function beginFileUpload(
       id: data.id,
       bucket: data.bucket_id,
       objectName: data.object_name,
-      maximumBytes: MAX_FILE_BYTES,
+      maximumBytes: MAX_SUBMISSION_BYTES,
     },
   };
 }

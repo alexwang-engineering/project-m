@@ -57,3 +57,9 @@ describe('toCsv', () => {
     expect(csv).toBe('a\r\n1\r\n2\r\n');
   });
 });
+
+it('guards a formula hidden behind a tab or carriage return', () => {
+  expect(toCsv(['a'], [['\t=1+1'], ['\r=1+1']])).toBe(
+    'a\r\n\'\t=1+1\r\n"\'\r=1+1"\r\n',
+  );
+});

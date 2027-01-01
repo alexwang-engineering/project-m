@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Copy,
   ChevronDown,
@@ -43,6 +43,10 @@ import {
   type PageRecovery,
 } from '@/components/pages/page-recovery';
 import { attempt } from '@/lib/attempt';
+import { TagPicker } from '@/components/ui/TagPicker';
+import { useLeaveWarning } from '@/lib/leave-warning';
+import { useClickOutside } from '@/lib/use-click-outside';
+import { formatMoment } from '@/lib/relative-time';
 
 export interface EditorTag {
   readonly id: string;
@@ -66,12 +70,28 @@ export interface PageEditorProps {
 
 function slugify(text: string): string {
   const slug = text
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
     .toLowerCase()
     .trim()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
   return slug || 'page';
+}
+
+function signatureOf(page: {
+  readonly title: string;
+  readonly slug: string;
+  readonly tagIds: readonly string[];
+  readonly blocks: readonly BlockDraft[];
+}): string {
+  return JSON.stringify({
+    title: page.title,
+    slug: page.slug,
+    tagIds: page.tagIds.toSorted(),
+    blocks: page.blocks,
+  });
 }
 
 /**
@@ -115,21 +135,33 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     null,
   );
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addMenuRef = useClickOutside<HTMLDivElement>(() =>
+    setAddMenuOpen(false),
+  );
+  const [removed, setRemoved] = useState<{
+    readonly block: BlockDraft;
+    readonly index: number;
+  } | null>(null);
   const [pendingImportFiles, setPendingImportFiles] = useState<
     Map<string, File>
   >(() => new Map(arrived?.files));
   const [mpxBusy, setMpxBusy] = useState(false);
   const [mpxError, setMpxError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState<PageRecovery | null>(null);
+  const [editorKey, setEditorKey] = useState(0);
   const [recoveryReady, setRecoveryReady] = useState(false);
-  const cleanSignature = useRef(
-    JSON.stringify({
-      title: initial.title,
-      slug: initial.slug,
-      tagIds: [...initial.tagIds].sort(),
-      blocks: initial.blocks,
-    }),
+  /** What the server has. Compared with `signature` to know what is unsaved. */
+  const [cleanSignature, setCleanSignature] = useState(() =>
+    signatureOf(initial),
   );
+  const signature = signatureOf({
+    title,
+    slug,
+    tagIds: Array.from(tagIds),
+    blocks,
+  });
+  const dirty = signature !== cleanSignature;
+  useLeaveWarning(dirty);
 
   useEffect(() => {
     let cancelled = false;
@@ -158,13 +190,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
 
   useEffect(() => {
     if (!recoveryReady) return;
-    const signature = JSON.stringify({
-      title,
-      slug,
-      tagIds: Array.from(tagIds).sort(),
-      blocks,
-    });
-    if (signature === cleanSignature.current) return;
+    if (!dirty) return;
     const timer = window.setTimeout(() => {
       const serialized = serializePageRecovery({
         pageId,
@@ -183,17 +209,27 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       }
     }, 500);
     return () => window.clearTimeout(timer);
-  }, [blocks, pageId, recoveryReady, slug, tagIds, title, version]);
+  }, [blocks, dirty, pageId, recoveryReady, slug, tagIds, title, version]);
 
   const canSave =
     title.trim() !== '' && slug.trim() !== '' && tagIds.size > 0 && !saving;
 
-  function updateBlock(index: number, block: BlockDraft) {
-    setBlocks((prev) => prev.map((b, i) => (i === index ? block : b)));
+  // By id, not position: an upload can finish after blocks were moved or removed.
+  function updateBlock(block: BlockDraft) {
+    setBlocks((prev) => prev.map((b) => (b.id === block.id ? block : b)));
   }
 
   function removeBlock(index: number) {
-    setBlocks((prev) => prev.filter((_, i) => i !== index));
+    const block = blocks[index];
+    if (!block) return;
+    setRemoved({ block, index });
+    setBlocks((prev) => prev.filter((b) => b.id !== block.id));
+  }
+
+  function undoRemove() {
+    if (!removed) return;
+    setBlocks((prev) => prev.toSpliced(removed.index, 0, removed.block));
+    setRemoved(null);
   }
 
   function moveBlock(index: number, direction: -1 | 1) {
@@ -248,13 +284,21 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       setMpxError(result.message);
       return;
     }
+    if (
+      (title.trim() !== '' || blocks.length > 0) &&
+      !window.confirm(
+        `Replace the title and ${blocks.length === 1 ? '1 block' : `${blocks.length} blocks`} on this page with “${result.title}”?`,
+      )
+    )
+      return;
     setTitle(result.title);
     if (!slugTouched) setSlug(slugify(result.title));
     setBlocks([...result.blocks]);
     setPendingImportFiles(new Map(result.pendingFiles));
   }
 
-  async function handleSave() {
+  /** Saves, and returns the new version when everything on the page was saved. */
+  async function handleSave(): Promise<number | null> {
     setSaving(true);
     setError(null);
     // Blocks still mid-upload (e.g. an image with no file chosen yet) have
@@ -278,7 +322,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       if (!result.ok) {
         setError({ code: result.code, message: result.message });
         setSaving(false);
-        return;
+        return null;
       }
       clearPageRecoveries(null);
       if (blocks.some((block) => missingFromBlock(block)))
@@ -289,35 +333,49 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
         };
       // Still "saving" until the new page's own editor replaces this one.
       router.replace(`/pages/${result.page.id}/edit`);
-      return;
-    } else {
-      const result = await attempt(
-        updatePageAction({
-          pageId,
-          expectedVersion: version,
-          ...input,
-        }),
-      );
-      if (!result.ok) {
-        setError({ code: result.code, message: result.message });
-        setSaving(false);
-        return;
-      }
-      setVersion(result.page.version);
-      clearPageRecoveries(pageId);
+      return null;
     }
+    const result = await attempt(
+      updatePageAction({
+        pageId,
+        expectedVersion: version,
+        ...input,
+      }),
+    );
+    if (!result.ok) {
+      setError({ code: result.code, message: result.message });
+      setSaving(false);
+      return null;
+    }
+    setVersion(result.page.version);
+    clearPageRecoveries(pageId);
     const unfinished = blocks.filter((block) => missingFromBlock(block));
     setLeftOut(new Set(unfinished.map((block) => block.id)));
     // Unfinished blocks stay out of the clean state, so the browser draft
     // keeps a copy of them until they are really saved.
-    cleanSignature.current = JSON.stringify({
-      title,
-      slug,
-      tagIds: Array.from(tagIds).sort(),
-      blocks: blocks.filter((block) => !missingFromBlock(block)),
-    });
+    setCleanSignature(
+      signatureOf({
+        title,
+        slug,
+        tagIds: Array.from(tagIds),
+        blocks: blocks.filter((block) => !missingFromBlock(block)),
+      }),
+    );
     setSaving(false);
+    return unfinished.length === 0 ? result.page.version : null;
   }
+
+  // Cmd+S or Ctrl+S, where the browser would offer to save the web page.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's')
+        return;
+      event.preventDefault();
+      if (canSave) void handleSave();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   function restoreRecovery() {
     if (!recovery) return;
@@ -326,6 +384,8 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     setSlugTouched(true);
     setTagIds(new Set(recovery.tagIds));
     setBlocks([...recovery.blocks]);
+    // The text fields read their text once, so they have to start again.
+    setEditorKey((key) => key + 1);
     setRecovery(null);
     setRecoveryReady(true);
   }
@@ -338,13 +398,17 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
 
   async function handlePublishToggle() {
     if (pageId === null || version === null) return;
+    const nextState = lifecycle === 'published' ? 'draft' : 'published';
+    // Pupils get what is on the screen, not what was last saved.
+    const readyVersion =
+      nextState === 'published' && dirty ? await handleSave() : version;
+    if (readyVersion === null) return;
     setSaving(true);
     setError(null);
-    const nextState = lifecycle === 'published' ? 'draft' : 'published';
     const result = await attempt(
       setPageLifecycleAction({
         pageId,
-        expectedVersion: version,
+        expectedVersion: readyVersion,
         nextState,
         makePublic: nextState === 'published' && makePublic,
       }),
@@ -433,25 +497,15 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
         }
         actions={
           <>
-            {error &&
-              (error.code === 'conflict' ? (
-                <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-[12px] text-amber-800">
-                  <span>
-                    Someone else changed this page since you started editing.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => window.location.reload()}
-                    className="font-semibold underline underline-offset-2 hover:text-amber-900"
-                  >
-                    Reload latest version
-                  </button>
-                </div>
-              ) : (
-                <p className="max-w-[280px] truncate text-[12px] text-red-600">
-                  {error.message}
-                </p>
-              ))}
+            <p role="status" className="text-[12.5px] text-slate-600">
+              {pageId === null
+                ? ''
+                : saving
+                  ? 'Saving…'
+                  : dirty
+                    ? 'Unsaved changes'
+                    : 'Saved'}
+            </p>
             <button
               type="button"
               onClick={handleSave}
@@ -480,10 +534,16 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
               <button
                 type="button"
                 onClick={handlePublishToggle}
-                disabled={saving}
+                disabled={
+                  saving || (lifecycle !== 'published' && dirty && !canSave)
+                }
                 className="hover:border-brand-400 hover:text-brand-700 flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-4 text-[12.5px] font-semibold text-slate-700 transition disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {lifecycle === 'published' ? 'Unpublish' : 'Publish'}
+                {lifecycle === 'published'
+                  ? 'Unpublish'
+                  : dirty
+                    ? 'Save and publish'
+                    : 'Publish'}
               </button>
             )}
             {pageId !== null && (
@@ -506,6 +566,33 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
         tabIndex={-1}
         className="mx-auto max-w-[960px] px-4 pt-10 pb-32 sm:px-8"
       >
+        {error && (
+          <div
+            role="alert"
+            className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-[13px] text-red-800"
+          >
+            {error.code === 'conflict' ? (
+              <>
+                <p className="font-semibold">
+                  Someone else changed this page since you started editing.
+                </p>
+                <p className="mt-1">
+                  Your version is kept in this browser. Reload to see theirs,
+                  and choose “Restore draft” there to bring yours back.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-2 font-semibold underline underline-offset-2"
+                >
+                  Reload latest version
+                </button>
+              </>
+            ) : (
+              error.message
+            )}
+          </div>
+        )}
         {recovery && (
           <section
             className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
@@ -513,10 +600,10 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
           >
             <p className="font-semibold">Unsaved browser draft found</p>
             <p className="mt-1 text-[12.5px]">
-              Saved {new Date(recovery.savedAt).toLocaleString()} from version{' '}
-              {recovery.baseVersion ?? 'new'}.
+              You changed this page on {formatMoment(recovery.savedAt)} and did
+              not save it.
               {recovery.baseVersion !== version &&
-                ` The server is now version ${version ?? 'new'}, so review before saving.`}
+                ' The page has been saved again since then, so read it through before you save.'}
             </p>
             <div className="mt-3 flex gap-2">
               <button
@@ -551,7 +638,7 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
                 <li key={line}>{line}</li>
               ))}
             </ul>
-            <p className="mt-1">Finish them, then save again.</p>
+            <p className="mt-1">Finish or remove them, then save again.</p>
           </section>
         )}
         <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -574,40 +661,16 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
                 setSlugTouched(true);
                 setSlug(e.target.value);
               }}
+              onBlur={() => setSlug((current) => slugify(current || title))}
               className="flex-1 rounded border-none bg-slate-50 px-2 py-1 font-mono outline-none focus:bg-slate-100"
             />
           </div>
-          <div className="flex flex-wrap gap-1.5 border-t border-slate-100 pt-3">
-            {writableTags.length === 0 && (
-              <p className="text-[12.5px] text-slate-400">
-                You have no tags you can publish to.
-              </p>
-            )}
-            {writableTags.map((tag) => {
-              const active = tagIds.has(tag.id);
-              return (
-                <button
-                  key={tag.id}
-                  type="button"
-                  onClick={() =>
-                    setTagIds((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(tag.id)) next.delete(tag.id);
-                      else next.add(tag.id);
-                      return next;
-                    })
-                  }
-                  className={`rounded-md border px-2.5 py-1 text-[11px] font-bold transition ${
-                    active
-                      ? 'border-brand-500 bg-brand-50 text-brand-700'
-                      : 'border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-300'
-                  }`}
-                >
-                  {tag.name}
-                </button>
-              );
-            })}
-          </div>
+          <TagPicker
+            tags={writableTags}
+            selected={tagIds}
+            onChange={setTagIds}
+            className="border-t border-slate-100 pt-3"
+          />
           {pageId === null && !canSave && (
             <p className="text-[12px] text-slate-500">
               Enter a page title and select at least one tag to create the
@@ -664,17 +727,21 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
               />
             </label>
           )}
-          {mpxError && <p className="text-[12px] text-red-600">{mpxError}</p>}
+          {mpxError && (
+            <p role="alert" className="text-[12px] text-red-600">
+              {mpxError}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col gap-3">
           {blocks.map((block, index) => (
             <BlockEditor
-              key={block.id}
+              key={`${editorKey}-${block.id}`}
               block={block}
               pageId={pageId}
               pendingImportFile={pendingImportFiles.get(block.id)}
-              onChange={(updated) => updateBlock(index, updated)}
+              onChange={updateBlock}
               onRemove={() => removeBlock(index)}
               onMove={(direction) => moveBlock(index, direction)}
               canMoveUp={index > 0}
@@ -683,10 +750,26 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
           ))}
         </div>
 
-        <div className="relative mt-4">
+        <div role="status">
+          {removed && (
+            <p className="mt-3 flex items-center gap-3 rounded-lg bg-slate-800 px-4 py-2.5 text-[13px] text-white">
+              {BLOCK_LABEL[removed.block.type]} removed.
+              <button
+                type="button"
+                onClick={undoRemove}
+                className="font-semibold underline underline-offset-2"
+              >
+                Undo
+              </button>
+            </p>
+          )}
+        </div>
+
+        <div ref={addMenuRef} className="relative mt-4">
           <button
             type="button"
             onClick={() => setAddMenuOpen((v) => !v)}
+            aria-expanded={addMenuOpen}
             className="hover:border-brand-400 hover:text-brand-700 flex h-10 items-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 text-[12.5px] font-semibold text-slate-500"
           >
             <Plus size={14} strokeWidth={2.4} />

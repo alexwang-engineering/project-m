@@ -6,20 +6,36 @@ import { CheckCircle2, Clock, HelpCircle, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatDeadline } from '@/lib/relative-time';
+import { formatDeadline, isPast } from '@/lib/relative-time';
 import type { QuizSummary } from '@/lib/content/quizzes';
+import { Groups, type Group } from '@/components/ui/Groups';
 
 interface QuizzesViewProps {
   quizzes: readonly QuizSummary[];
   canCreate: boolean;
 }
 
-function isOverdue(dueAt: string | null): boolean {
-  return dueAt !== null && new Date(dueAt).getTime() < Date.now();
-}
+const TEACHER_GROUPS: readonly Group<QuizSummary>[] = [
+  { title: 'Open', includes: (quiz) => !isPast(quiz.dueAt) },
+  { title: 'Finished', includes: () => true },
+];
+const STUDENT_GROUPS: readonly Group<QuizSummary>[] = [
+  {
+    title: 'To do',
+    includes: (quiz) => !quiz.hasAttempted && !isPast(quiz.dueAt),
+  },
+  { title: 'Taken', includes: (quiz) => quiz.hasAttempted },
+  { title: 'Missed', includes: () => true },
+];
 
-function QuizCard({ quiz }: { quiz: QuizSummary }) {
-  const overdue = isOverdue(quiz.dueAt);
+function QuizCard({
+  quiz,
+  forStudent,
+}: {
+  quiz: QuizSummary;
+  forStudent: boolean;
+}) {
+  const overdue = isPast(quiz.dueAt);
   return (
     <Link
       href={`/quizzes/${quiz.id}`}
@@ -53,7 +69,7 @@ function QuizCard({ quiz }: { quiz: QuizSummary }) {
         {quiz.dueAt ? (
           <span
             className={
-              overdue && !quiz.hasAttempted
+              overdue && forStudent && !quiz.hasAttempted
                 ? 'font-semibold text-[#c2483a]'
                 : ''
             }
@@ -107,14 +123,21 @@ export default function QuizzesView({ quizzes, canCreate }: QuizzesViewProps) {
           <EmptyState
             icon={<HelpCircle size={20} strokeWidth={2} />}
             title="No quizzes yet"
-            description="Quizzes set for your tags will appear here once a teacher publishes one."
+            description={
+              canCreate
+                ? 'Create one with New quiz. Pupils with its tags can take it straight away.'
+                : 'Quizzes set for your tags will appear here once a teacher publishes one.'
+            }
           />
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {quizzes.map((quiz) => (
-              <QuizCard key={quiz.id} quiz={quiz} />
-            ))}
-          </div>
+          <Groups
+            items={quizzes}
+            groups={canCreate ? TEACHER_GROUPS : STUDENT_GROUPS}
+          >
+            {(quiz) => (
+              <QuizCard key={quiz.id} quiz={quiz} forStudent={!canCreate} />
+            )}
+          </Groups>
         )}
       </main>
     </div>
