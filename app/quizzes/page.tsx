@@ -4,6 +4,8 @@ import { listQuizzes, type QuizSummary } from '@/lib/content/quizzes';
 import { getCurrentUserSummary } from '@/lib/content/dashboard';
 import { isSupabaseConfigured } from '@/lib/env';
 
+export const metadata = { title: 'Quizzes' };
+
 /** Empty when Supabase isn't configured, same as the assignments list. A failed load is an error, not "no quizzes". */
 async function loadQuizzes(): Promise<{
   quizzes: readonly QuizSummary[];

@@ -8,6 +8,8 @@ import { isInstitutionAdmin } from '@/lib/content/admin';
 import { AnnouncementsView } from '@/components/announcements/AnnouncementsView';
 import type { Database } from '@/lib/database.types';
 
+export const metadata = { title: 'Announcements' };
+
 export default async function AnnouncementsPage() {
   const supabase = (await createServerClient()) as SupabaseClient<Database>;
   const { data } = await supabase.auth.getUser();

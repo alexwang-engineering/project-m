@@ -5,6 +5,8 @@ import { getCurrentUserSummary } from '@/lib/content/dashboard';
 import type { AssignmentSummary } from '@/lib/content/assignments';
 import { isSupabaseConfigured } from '@/lib/env';
 
+export const metadata = { title: 'Assignments' };
+
 /** Empty when Supabase isn't configured, same as the dashboard. A failed load is an error, not "no assignments". */
 async function loadAssignments(): Promise<{
   assignments: readonly AssignmentSummary[];

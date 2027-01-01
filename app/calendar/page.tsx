@@ -8,6 +8,8 @@ import { isInstitutionAdmin } from '@/lib/content/admin';
 import { CalendarView } from '@/components/calendar/CalendarView';
 import type { Database } from '@/lib/database.types';
 
+export const metadata = { title: 'Calendar' };
+
 export default async function CalendarPage() {
   const supabase = (await createServerClient()) as SupabaseClient<Database>;
   const { data } = await supabase.auth.getUser();

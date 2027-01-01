@@ -11,6 +11,8 @@ import {
 import { ParentView, type PupilData } from '@/components/parent/ParentView';
 import type { Database } from '@/lib/database.types';
 
+export const metadata = { title: 'Parent view' };
+
 export default async function ParentPage() {
   const supabase = (await createServerClient()) as SupabaseClient<Database>;
   const { data } = await supabase.auth.getUser();

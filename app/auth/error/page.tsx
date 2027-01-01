@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+export const metadata = { title: 'Sign-in problem' };
+
 const MESSAGES: Record<string, string> = {
   configuration:
     'Sign-in is not fully configured yet. Please try again later or contact your school.',

@@ -6,6 +6,8 @@ import { listWritableTags } from '@/lib/content/pages-editor';
 import { PageEditor } from '@/components/pages/PageEditor';
 import type { Database } from '@/lib/database.types';
 
+export const metadata = { title: 'New page' };
+
 export default async function NewPagePage() {
   const supabase = (await createServerClient()) as SupabaseClient<Database>;
   const { data } = await supabase.auth.getUser();
