@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   CalendarDays,
@@ -329,6 +329,8 @@ function PageCardItem({
     <Link
       href={page.canonicalUrl}
       onClick={(event) => {
+        // Cmd, Ctrl and Shift click keep their meaning: open in a new tab or window.
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
         event.preventDefault();
         onPreview(page);
       }}
@@ -370,21 +372,26 @@ function PageCardItem({
   );
 }
 
+/** A native modal dialog, so the browser keeps focus inside it, closes it on Escape and puts focus back afterwards. */
 function PagePreview({ page, onClose }: { page: PageCard; onClose: () => void }) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose();
-    }
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
+    if (dialogRef.current && !dialogRef.current.open) dialogRef.current.showModal();
+  }, []);
+  const close = () => dialogRef.current?.close();
+  const hasFiles = page.content.blocks.some((block) => block.type === 'file' || block.type === 'image');
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/20" role="dialog" aria-modal="true" aria-label={`Preview ${page.title}`}>
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      aria-labelledby="preview-title"
+      className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none bg-transparent backdrop:bg-slate-950/20"
+    >
       <button
         type="button"
         className="absolute inset-0 cursor-default"
-        onClick={onClose}
+        onClick={close}
         tabIndex={-1}
         aria-hidden="true"
       />
@@ -392,7 +399,7 @@ function PagePreview({ page, onClose }: { page: PageCard; onClose: () => void })
         <header className="flex min-h-16 items-center justify-between gap-4 border-b border-slate-200 px-4 sm:px-6">
           <div className="min-w-0">
             <p className="text-xs font-semibold text-brand-600">Page preview</p>
-            <h2 className="truncate text-base font-semibold text-slate-950">{page.title}</h2>
+            <h2 id="preview-title" className="truncate text-base font-semibold text-slate-950">{page.title}</h2>
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <Link
@@ -404,7 +411,7 @@ function PagePreview({ page, onClose }: { page: PageCard; onClose: () => void })
             </Link>
             <button
               type="button"
-              onClick={onClose}
+              onClick={close}
               autoFocus
               className="flex h-10 w-10 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-950"
               aria-label="Close page preview"
@@ -415,14 +422,16 @@ function PagePreview({ page, onClose }: { page: PageCard; onClose: () => void })
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 sm:p-8">
           <article className="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-6 sm:p-8">
-            <h1 className="mb-8 text-3xl font-semibold tracking-tight text-slate-950">
-              {page.title}
-            </h1>
+            {hasFiles && (
+              <p className="mb-6 rounded-lg bg-slate-50 px-4 py-3 text-sm text-slate-600">
+                Files and pictures only open on the full page.
+              </p>
+            )}
             <PageBlocks content={page.content} files={{}} />
           </article>
         </div>
       </section>
-    </div>
+    </dialog>
   );
 }
 
