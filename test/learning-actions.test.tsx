@@ -8,11 +8,15 @@ import { CalendarView } from '@/components/calendar/CalendarView';
 import { AnnouncementsView } from '@/components/announcements/AnnouncementsView';
 import SubmissionsView from '@/components/assignments/SubmissionsView';
 
-const { createFileDownloadAction } = vi.hoisted(() => ({
-  createFileDownloadAction: vi.fn(),
-}));
+const { createFileDownloadAction, releaseSubmissionGradeAction } = vi.hoisted(
+  () => ({
+    releaseSubmissionGradeAction: vi.fn(),
+    createFileDownloadAction: vi.fn(),
+  }),
+);
 
 vi.mock('@/app/actions/files', () => ({ createFileDownloadAction }));
+vi.mock('@/app/actions/assignments', () => ({ releaseSubmissionGradeAction }));
 
 const submission = {
   id: '00000000-0000-4000-8000-000000000010',
@@ -320,4 +324,56 @@ it('shows a teacher which assignments are drafts or closed', () => {
   );
   expect(screen.getByText('Draft')).toBeInTheDocument();
   expect(screen.getByText('Closed')).toBeInTheDocument();
+});
+
+it('lets a teacher find missing work and release saved marks together', async () => {
+  const user = userEvent.setup();
+  const pupil = {
+    studentId: 'u1',
+    studentEmail: 'late@school.test',
+    status: 'not_submitted' as const,
+    submissionId: null,
+    effectiveDueAt: '2026-01-05T12:00:00Z',
+    withdrawnAt: null,
+  };
+  releaseSubmissionGradeAction.mockResolvedValue({
+    ok: false,
+    message: 'Not now.',
+  });
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  render(
+    <SubmissionsView
+      assignment={{
+        id: 'a1',
+        title: 'Lab report',
+        dueAt: '2026-01-05T12:00:00Z',
+        canManage: true,
+        lifecycle: 'published',
+        version: 1,
+        availableFrom: null,
+        closedAt: null,
+        instructions: null,
+        submissions: [{ ...submission, gradeReleasedAt: null }],
+        roster: [
+          pupil,
+          {
+            ...pupil,
+            studentId: 'u2',
+            studentEmail: 'done@school.test',
+            status: 'marked',
+            submissionId: submission.id,
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByText('Missing')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Not handed in 1' }));
+  expect(screen.queryByText('done@school.test')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Release all' }));
+  expect(releaseSubmissionGradeAction).toHaveBeenCalledWith(
+    'a1',
+    submission.id,
+  );
+  expect(await screen.findByText(/could not be released/)).toBeInTheDocument();
 });

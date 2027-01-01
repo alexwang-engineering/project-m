@@ -108,7 +108,7 @@ function GradeControl({
 
   return (
     <div className="mt-2 flex flex-col gap-1.5 border-t border-slate-100 pt-2.5">
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <input
           aria-label="Grade out of 100"
           type="number"
@@ -131,7 +131,7 @@ function GradeControl({
             setSaved(false);
           }}
           placeholder="Feedback (optional)"
-          className="focus:border-brand-400 flex-1 rounded-lg border border-slate-200 px-2 py-1 text-[12.5px] text-slate-800 outline-none"
+          className="focus:border-brand-400 min-w-[180px] flex-1 rounded-lg border border-slate-200 px-2 py-1 text-[12.5px] text-slate-800 outline-none"
         />
         <button
           type="button"
@@ -449,7 +449,7 @@ export default function SubmissionsView({
         title={assignment.title}
         actions={
           assignment.canManage ? (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {assignment.lifecycle === 'draft' && (
                 <Link
                   href={`/assignments/${assignment.id}/preview`}
@@ -514,7 +514,9 @@ export default function SubmissionsView({
                 : assignment.availableFrom &&
                     new Date(assignment.availableFrom) > new Date()
                   ? `Published — available ${formatDeadline(assignment.availableFrom)}`
-                  : 'Published — accepting submissions'}
+                  : isPast(assignment.dueAt)
+                    ? 'Published — the deadline has passed'
+                    : 'Published — accepting submissions'}
         </p>
         {assignment.instructions && (
           <section className="mb-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -619,7 +621,7 @@ export default function SubmissionsView({
                     {student.submissionId && (
                       <a
                         href={`#submission-${student.submissionId}`}
-                        className="text-brand-600 font-semibold"
+                        className="text-brand-600 font-semibold whitespace-nowrap"
                       >
                         Open work
                       </a>

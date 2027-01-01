@@ -329,8 +329,8 @@ export function QuizEditor({ writableTags, bankItems }: QuizEditorProps) {
                 key={question.key}
                 className="rounded-xl border border-slate-200 bg-white p-4"
               >
-                <div className="mb-3 flex items-start justify-between gap-3">
-                  <div className="flex-1">
+                <div className="mb-3 flex flex-wrap items-start justify-end gap-1">
+                  <div className="w-full sm:w-auto sm:flex-1">
                     {fromBank && (
                       <p className="text-brand-600 mb-1 text-[10.5px] font-bold tracking-wide uppercase">
                         From question bank
