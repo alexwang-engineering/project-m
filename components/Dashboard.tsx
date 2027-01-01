@@ -154,21 +154,21 @@ function TopNav({
   return (
     <header className="bg-brand-600 sticky top-0 z-40 border-b border-brand-700 text-white shadow-sm">
       <div className="mx-auto flex min-h-16 max-w-[1280px] items-center justify-between gap-3 px-4 sm:px-8">
-      <div className="flex items-center gap-2.5">
+      <div className="flex shrink-0 items-center gap-2.5">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white text-[15px] font-bold text-brand-700 shadow-sm">
           M
         </div>
-        <span className="whitespace-nowrap text-[15.5px] font-semibold tracking-tight text-white">
+        <span className={`whitespace-nowrap text-[15.5px] font-semibold tracking-tight text-white ${signedIn ? 'hidden sm:inline' : ''}`}>
           Project M
         </span>
         {signedIn && (
-          <div className="ml-4">
+          <div className="sm:ml-4">
             <PrimaryNavigation isAdmin={currentUser?.role === 'admin'} />
           </div>
         )}
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2">
         {signedIn && <SearchBox />}
         {/* Notifications */}
         <div className="relative" ref={notifRef}>
@@ -179,7 +179,7 @@ function TopNav({
             }}
             aria-label="Notifications"
             aria-expanded={notifOpen}
-            className="relative flex h-[38px] w-[38px] items-center justify-center rounded-lg border border-transparent text-blue-100 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
+            className="relative flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-lg border border-transparent text-blue-100 transition hover:border-white/20 hover:bg-white/10 hover:text-white"
           >
             <Bell size={18} strokeWidth={2} />
           </button>
@@ -220,7 +220,7 @@ function TopNav({
 
         {/* Profile — Outlook-style role chip */}
         {signedIn ? (
-          <div className="relative" ref={profileRef}>
+          <div className="relative shrink-0" ref={profileRef}>
           <button
             onClick={() => {
               setProfileOpen((v) => !v);

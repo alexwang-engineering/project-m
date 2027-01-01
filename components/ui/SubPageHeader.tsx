@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import { SearchBox } from '@/components/search/SearchBox';
 import { PrimaryNavigation } from '@/components/ui/PrimaryNavigation';
 
 interface SubPageHeaderProps {
@@ -33,11 +34,16 @@ export function SubPageHeader({
             <span className="text-brand-700 flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base font-bold shadow-sm">
               M
             </span>
-            <span className="text-base font-semibold tracking-tight whitespace-nowrap text-white">
+            <span className="hidden text-base font-semibold tracking-tight whitespace-nowrap text-white sm:inline">
               Project M
             </span>
           </Link>
-          {backHref && <PrimaryNavigation />}
+          {backHref && (
+            <div className="flex min-w-0 items-center gap-2">
+              <PrimaryNavigation />
+              <SearchBox />
+            </div>
+          )}
         </div>
       </div>
 
