@@ -18,3 +18,16 @@ export function formatRelativeTime(iso: string): string {
   }
   return RELATIVE_TIME.format(Math.round(deltaSeconds), 'second');
 }
+
+const SCHOOL_HOUR = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London',
+  hour: 'numeric',
+  hourCycle: 'h23',
+});
+
+/** Greets by the clock at school, which is also what keeps server and browser in agreement. */
+export function greeting(now = new Date()): string {
+  const hour = Number(SCHOOL_HOUR.format(now));
+  if (hour >= 5 && hour < 12) return 'Good morning';
+  return hour >= 12 && hour < 18 ? 'Good afternoon' : 'Good evening';
+}

@@ -19,7 +19,7 @@ import {
 
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatRelativeTime, greeting } from '@/lib/relative-time';
 import { useClickOutside } from '@/lib/use-click-outside';
 import { SearchBox } from '@/components/search/SearchBox';
 import { clearAllPageRecoveries } from '@/components/pages/page-recovery';
@@ -771,9 +771,9 @@ export default function Dashboard({
 
       <main id="main-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pt-10 pb-32 sm:px-8">
         <div className="mb-6">
-          <h1 className="text-3xl font-bold tracking-tight text-slate-950">
+          <h1 className="text-3xl font-bold tracking-tight text-slate-950" suppressHydrationWarning>
             {currentUser
-              ? `Good afternoon, ${identity.name.split(' ')[0]}`
+              ? `${greeting()}, ${identity.name.split(' ')[0]}`
               : 'Welcome to Project M'}
           </h1>
           <p className="mt-2 text-sm leading-6 text-slate-600">
