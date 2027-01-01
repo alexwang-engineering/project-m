@@ -207,3 +207,22 @@ it('puts a removed block back where it was', async () => {
   await user.click(screen.getByRole('button', { name: 'Undo' }));
   expect(code()).toEqual(['first', 'second']);
 });
+
+it('closes the block menu with Escape, and shows a save error in full', async () => {
+  mocks.updatePageAction.mockResolvedValue({
+    ok: false,
+    code: 'conflict',
+    message: 'conflict',
+  });
+  const user = userEvent.setup();
+  render(<PageEditor writableTags={tags} initial={existing} />);
+  const menu = screen.getByRole('button', { name: 'Add block' });
+  await user.click(menu);
+  expect(menu).toHaveAttribute('aria-expanded', 'true');
+  await user.keyboard('{Escape}');
+  expect(menu).toHaveAttribute('aria-expanded', 'false');
+  await user.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Your version is kept in this browser.',
+  );
+});

@@ -45,6 +45,7 @@ import {
 import { attempt } from '@/lib/attempt';
 import { TagPicker } from '@/components/ui/TagPicker';
 import { useLeaveWarning } from '@/lib/leave-warning';
+import { useClickOutside } from '@/lib/use-click-outside';
 
 export interface EditorTag {
   readonly id: string;
@@ -131,6 +132,9 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     null,
   );
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addMenuRef = useClickOutside<HTMLDivElement>(() =>
+    setAddMenuOpen(false),
+  );
   const [removed, setRemoved] = useState<{
     readonly block: BlockDraft;
     readonly index: number;
@@ -276,6 +280,13 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       setMpxError(result.message);
       return;
     }
+    if (
+      (title.trim() !== '' || blocks.length > 0) &&
+      !window.confirm(
+        `Replace the title and ${blocks.length === 1 ? '1 block' : `${blocks.length} blocks`} on this page with “${result.title}”?`,
+      )
+    )
+      return;
     setTitle(result.title);
     if (!slugTouched) setSlug(slugify(result.title));
     setBlocks([...result.blocks]);
@@ -480,25 +491,6 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
         }
         actions={
           <>
-            {error &&
-              (error.code === 'conflict' ? (
-                <div className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-1.5 text-[12px] text-amber-800">
-                  <span>
-                    Someone else changed this page since you started editing.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => window.location.reload()}
-                    className="font-semibold underline underline-offset-2 hover:text-amber-900"
-                  >
-                    Reload latest version
-                  </button>
-                </div>
-              ) : (
-                <p className="max-w-[280px] truncate text-[12px] text-red-600">
-                  {error.message}
-                </p>
-              ))}
             <p role="status" className="text-[12.5px] text-slate-600">
               {pageId === null
                 ? ''
@@ -568,6 +560,33 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
         tabIndex={-1}
         className="mx-auto max-w-[960px] px-4 pt-10 pb-32 sm:px-8"
       >
+        {error && (
+          <div
+            role="alert"
+            className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-[13px] text-red-800"
+          >
+            {error.code === 'conflict' ? (
+              <>
+                <p className="font-semibold">
+                  Someone else changed this page since you started editing.
+                </p>
+                <p className="mt-1">
+                  Your version is kept in this browser. Reload to see theirs,
+                  and choose “Restore draft” there to bring yours back.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="mt-2 font-semibold underline underline-offset-2"
+                >
+                  Reload latest version
+                </button>
+              </>
+            ) : (
+              error.message
+            )}
+          </div>
+        )}
         {recovery && (
           <section
             className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950"
@@ -701,7 +720,11 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
               />
             </label>
           )}
-          {mpxError && <p className="text-[12px] text-red-600">{mpxError}</p>}
+          {mpxError && (
+            <p role="alert" className="text-[12px] text-red-600">
+              {mpxError}
+            </p>
+          )}
         </div>
 
         <div className="flex flex-col gap-3">
@@ -735,10 +758,11 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
           )}
         </div>
 
-        <div className="relative mt-4">
+        <div ref={addMenuRef} className="relative mt-4">
           <button
             type="button"
             onClick={() => setAddMenuOpen((v) => !v)}
+            aria-expanded={addMenuOpen}
             className="hover:border-brand-400 hover:text-brand-700 flex h-10 items-center gap-2 rounded-lg border border-dashed border-slate-300 px-4 text-[12.5px] font-semibold text-slate-500"
           >
             <Plus size={14} strokeWidth={2.4} />
