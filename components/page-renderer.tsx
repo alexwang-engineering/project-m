@@ -3,6 +3,8 @@ import { Download, FileText, ImageOff, Pencil } from 'lucide-react';
 
 import type { EditorBlock, EditorDocumentV1 } from '@/lib/content/schema';
 import { YouTubeEmbed } from '@/components/pages/YouTubeEmbed';
+import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
+import { SubPageHeader } from '@/components/ui/SubPageHeader';
 
 interface RenderablePage {
   readonly id: string;
@@ -85,7 +87,7 @@ function Block({
         <blockquote className="border-brand-500 border-l-2 pl-4 text-[15px] leading-relaxed text-slate-600 italic">
           <div dangerouslySetInnerHTML={{ __html: block.html }} />
           {block.attribution && (
-            <cite className="mt-1 block text-[12.5px] text-slate-400 not-italic">
+            <cite className="mt-1 block text-[12.5px] text-slate-500 not-italic">
               — {block.attribution}
             </cite>
           )}
@@ -120,7 +122,7 @@ function Block({
       const file = files[block.fileId];
       if (!file) {
         return (
-          <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-300 px-4 py-3 text-[13px] text-slate-400">
+          <div className="flex items-center gap-2 rounded-xl border border-dashed border-slate-300 px-4 py-3 text-[13px] text-slate-500">
             <FileText size={16} strokeWidth={2} />
             {block.label} (unavailable)
           </div>
@@ -137,11 +139,11 @@ function Block({
           </span>
           <span className="flex flex-1 flex-col">
             <span>{block.label}</span>
-            <span className="text-[11px] font-normal text-slate-400">
+            <span className="text-[11px] font-normal text-slate-500">
               {formatBytes(file.sizeBytes)}
             </span>
           </span>
-          <Download size={15} strokeWidth={2} className="text-slate-400" />
+          <Download size={15} strokeWidth={2} className="text-slate-500" />
         </a>
       );
       if (file.mediaType === 'application/pdf') {
@@ -165,7 +167,7 @@ function Block({
       const file = files[block.fileId];
       if (!file) {
         return (
-          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 px-4 py-10 text-[13px] text-slate-400">
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-300 px-4 py-10 text-[13px] text-slate-500">
             <ImageOff size={20} strokeWidth={2} />
             Image unavailable
           </div>
@@ -181,7 +183,7 @@ function Block({
           />
           {block.captionHtml && (
             <figcaption
-              className="mt-2 text-center text-[12.5px] text-slate-400"
+              className="mt-2 text-center text-[12.5px] text-slate-500"
               dangerouslySetInnerHTML={{ __html: block.captionHtml }}
             />
           )}
@@ -244,7 +246,7 @@ export function PageBlocks({
   return (
     <div className="flex flex-col gap-5">
       {content.blocks.length === 0 ? (
-        <p className="text-[14px] text-slate-400">
+        <p className="text-[14px] text-slate-500">
           This page has no content yet.
         </p>
       ) : (
@@ -259,13 +261,15 @@ export function PageBlocks({
 /** Renders a versioned block-editor document (lib/content/schema.ts). */
 export function PageRenderer({ page, files, editHref }: PageRendererProps) {
   return (
-    <main className="mx-auto min-h-screen max-w-4xl px-6 py-12">
-      <article className="rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-        <div className="mb-8 flex items-start justify-between gap-4">
-          <h1 className="text-3xl font-semibold tracking-tight text-slate-950">
-            {page.title}
-          </h1>
-          {editHref && (
+    <div className="min-h-screen bg-slate-50">
+      <SkipToContentLink />
+      <SubPageHeader
+        backHref="/resources"
+        backLabel="Resources"
+        title={page.title}
+        titleIsHeading={false}
+        actions={
+          editHref && (
             <Link
               href={editHref}
               className="hover:border-brand-400 hover:text-brand-700 flex h-9 flex-shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-[12.5px] font-semibold text-slate-600 transition"
@@ -273,10 +277,21 @@ export function PageRenderer({ page, files, editHref }: PageRendererProps) {
               <Pencil size={14} strokeWidth={2.2} />
               Edit
             </Link>
-          )}
-        </div>
-        <PageBlocks content={page.content} files={files} />
-      </article>
-    </main>
+          )
+        }
+      />
+      <main
+        id="main-content"
+        tabIndex={-1}
+        className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12 print:p-0"
+      >
+        <article className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8 print:border-0 print:p-0 print:shadow-none">
+          <h1 className="mb-8 text-3xl font-semibold tracking-tight break-words text-slate-950">
+            {page.title}
+          </h1>
+          <PageBlocks content={page.content} files={files} />
+        </article>
+      </main>
+    </div>
   );
 }
