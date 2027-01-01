@@ -26,6 +26,8 @@ interface PageRendererProps {
   readonly files: Readonly<Record<string, BlockFileInfo>>;
   /** Shown when the current principal manages every audience tag on this page. */
   readonly editHref?: string;
+  /** Public pages open without an account. The menu and search need one. */
+  signedIn: boolean;
 }
 
 const CALLOUT_TONE = {
@@ -259,12 +261,17 @@ export function PageBlocks({
 }
 
 /** Renders a versioned block-editor document (lib/content/schema.ts). */
-export function PageRenderer({ page, files, editHref }: PageRendererProps) {
+export function PageRenderer({
+  page,
+  files,
+  editHref,
+  signedIn,
+}: PageRendererProps) {
   return (
     <div className="min-h-screen bg-slate-50">
       <SkipToContentLink />
       <SubPageHeader
-        backHref="/resources"
+        backHref={signedIn ? '/resources' : undefined}
         backLabel="Resources"
         title={page.title}
         titleIsHeading={false}

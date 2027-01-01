@@ -66,6 +66,7 @@ export default async function CanonicalPage({ params }: RouteParams) {
         page={{ id, title, content }}
         files={files}
         editHref={editHref}
+        signedIn={userData.user !== null}
       />
     );
   }
