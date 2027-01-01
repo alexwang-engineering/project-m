@@ -42,6 +42,46 @@ beforeEach(() => {
   });
 });
 
+describe('creating a page', () => {
+  it('keeps an unfinished block when the new page opens', async () => {
+    mocks.createPageAction.mockResolvedValue({
+      ok: true,
+      page: { id: 'p9', version: 1 },
+    });
+    const user = userEvent.setup();
+    const { unmount } = render(
+      <PageEditor
+        writableTags={tags}
+        initial={{
+          ...existing,
+          id: null,
+          version: null,
+          title: '',
+          slug: '',
+          blocks: [],
+        }}
+      />,
+    );
+    await user.type(screen.getByLabelText('Page title'), 'Decimals');
+    await user.click(screen.getByRole('button', { name: 'Add block' }));
+    await user.click(screen.getByRole('button', { name: 'YouTube video' }));
+    await user.type(screen.getByLabelText('Video title'), 'Intro');
+    await user.click(screen.getByRole('button', { name: 'Create draft' }));
+    expect(mocks.replace).toHaveBeenCalledWith('/pages/p9/edit');
+    unmount();
+
+    const created = { ...existing, id: 'p9', version: 1, blocks: [] };
+    const next = render(<PageEditor writableTags={tags} initial={created} />);
+    expect(screen.getByLabelText('Video title')).toHaveValue('Intro');
+    expect(screen.getByRole('alert')).toHaveTextContent('needs a video link');
+    next.unmount();
+
+    // Opening the page again later starts from the server's copy.
+    render(<PageEditor writableTags={tags} initial={created} />);
+    expect(screen.queryByLabelText('Video title')).not.toBeInTheDocument();
+  });
+});
+
 describe('page editor', () => {
   it('says which blocks a save left out, and why', async () => {
     const user = userEvent.setup();

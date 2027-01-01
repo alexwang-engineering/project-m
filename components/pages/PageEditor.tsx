@@ -74,6 +74,17 @@ function slugify(text: string): string {
   return slug || 'page';
 }
 
+/**
+ * Creating a page moves to its own address, which starts a fresh editor from
+ * what the server saved. Blocks that could not be saved yet, and files from an
+ * imported MPX that can only be uploaded once the page exists, travel here.
+ */
+let carried: {
+  readonly pageId: string;
+  readonly blocks: readonly BlockDraft[];
+  readonly files: ReadonlyMap<string, File>;
+} | null = null;
+
 const BLOCK_TYPES = Object.keys(BLOCK_LABEL) as BlockDraft['type'][];
 
 export function PageEditor({ writableTags, initial }: PageEditorProps) {
@@ -82,21 +93,31 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
   const [slug, setSlug] = useState(initial.slug);
   const [slugTouched, setSlugTouched] = useState(initial.id !== null);
   const [tagIds, setTagIds] = useState<Set<string>>(new Set(initial.tagIds));
-  const [blocks, setBlocks] = useState<BlockDraft[]>([...initial.blocks]);
-  const [pageId, setPageId] = useState(initial.id);
+  const [arrived] = useState(() =>
+    initial.id !== null && carried?.pageId === initial.id ? carried : null,
+  );
+  useEffect(() => {
+    carried = null;
+  }, []);
+  const [blocks, setBlocks] = useState<BlockDraft[]>([
+    ...(arrived?.blocks ?? initial.blocks),
+  ]);
+  const pageId = initial.id;
   const [version, setVersion] = useState(initial.version);
   const [lifecycle, setLifecycle] = useState(initial.lifecycle);
   const [makePublic, setMakePublic] = useState(false);
   const [saving, setSaving] = useState(false);
   /** Ids of blocks the last save had to leave out because they were not finished. */
-  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
+  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(
+    () => new Set(arrived?.blocks.map((block) => block.id)),
+  );
   const [error, setError] = useState<{ code: string; message: string } | null>(
     null,
   );
   const [addMenuOpen, setAddMenuOpen] = useState(false);
   const [pendingImportFiles, setPendingImportFiles] = useState<
     Map<string, File>
-  >(new Map());
+  >(() => new Map(arrived?.files));
   const [mpxBusy, setMpxBusy] = useState(false);
   const [mpxError, setMpxError] = useState<string | null>(null);
   const [recovery, setRecovery] = useState<PageRecovery | null>(null);
@@ -259,10 +280,16 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
         setSaving(false);
         return;
       }
-      setPageId(result.page.id);
-      setVersion(result.page.version);
       clearPageRecoveries(null);
+      if (blocks.some((block) => missingFromBlock(block)))
+        carried = {
+          pageId: result.page.id,
+          blocks,
+          files: pendingImportFiles,
+        };
+      // Still "saving" until the new page's own editor replaces this one.
       router.replace(`/pages/${result.page.id}/edit`);
+      return;
     } else {
       const result = await attempt(
         updatePageAction({
