@@ -232,3 +232,32 @@ export function isBlockReady(block: BlockDraft): boolean {
       return block.videoId.trim() !== '' && block.title.trim() !== '';
   }
 }
+
+/** What an unfinished block still needs before it can be saved. Null when it is ready, or still completely empty and so nothing would be lost. */
+export function missingFromBlock(block: BlockDraft): string | null {
+  if (isBlockReady(block)) return null;
+  switch (block.type) {
+    case 'file':
+      if (block.uploading) return 'its file is still uploading';
+      if (block.fileId) return 'it needs a link label';
+      return block.label.trim() ? 'it needs a file' : null;
+    case 'image':
+      if (block.uploading) return 'its picture is still uploading';
+      if (block.fileId) return 'it needs alt text';
+      return block.alt.trim() || block.captionHtml.trim()
+        ? 'it needs a picture'
+        : null;
+    case 'table': {
+      const filled = [...block.headers, ...block.rows.flat()].some(
+        (cell) => cell.trim() !== '',
+      );
+      if (block.caption.trim()) return 'every column needs a heading';
+      return filled ? 'it needs a caption' : null;
+    }
+    case 'youtube':
+      if (block.videoId.trim()) return 'it needs a title';
+      return block.title.trim() ? 'it needs a video link' : null;
+    default:
+      return null;
+  }
+}

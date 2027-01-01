@@ -23,6 +23,7 @@ import { BlockEditor } from '@/components/pages/BlockEditor';
 import {
   BLOCK_LABEL,
   isBlockReady,
+  missingFromBlock,
   newBlock,
   serializeBlock,
   type BlockDraft,
@@ -87,6 +88,8 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
   const [lifecycle, setLifecycle] = useState(initial.lifecycle);
   const [makePublic, setMakePublic] = useState(false);
   const [saving, setSaving] = useState(false);
+  /** Ids of blocks the last save had to leave out because they were not finished. */
+  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
   const [error, setError] = useState<{ code: string; message: string } | null>(
     null,
   );
@@ -276,11 +279,15 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
       setVersion(result.page.version);
       clearPageRecoveries(pageId);
     }
+    const unfinished = blocks.filter((block) => missingFromBlock(block));
+    setLeftOut(new Set(unfinished.map((block) => block.id)));
+    // Unfinished blocks stay out of the clean state, so the browser draft
+    // keeps a copy of them until they are really saved.
     cleanSignature.current = JSON.stringify({
       title,
       slug,
       tagIds: Array.from(tagIds).sort(),
-      blocks,
+      blocks: blocks.filter((block) => !missingFromBlock(block)),
     });
     setSaving(false);
   }
@@ -377,6 +384,13 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
     }
     router.push(`/pages/${result.page.id}/edit`);
   }
+
+  const notSaved = blocks.flatMap((block, index) => {
+    const missing = leftOut.has(block.id) ? missingFromBlock(block) : null;
+    return missing
+      ? [`${BLOCK_LABEL[block.type]} (block ${index + 1}): ${missing}`]
+      : [];
+  });
 
   return (
     <div className="min-h-[100dvh] bg-slate-50">
@@ -493,6 +507,24 @@ export function PageEditor({ writableTags, initial }: PageEditorProps) {
                 Discard
               </button>
             </div>
+          </section>
+        )}
+        {notSaved.length > 0 && (
+          <section
+            role="alert"
+            className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4 text-[12.5px] text-amber-950"
+          >
+            <p className="text-sm font-semibold">
+              The page was saved without {notSaved.length}{' '}
+              {notSaved.length === 1 ? 'block that is' : 'blocks that are'} not
+              finished
+            </p>
+            <ul className="mt-1 list-disc pl-5">
+              {notSaved.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <p className="mt-1">Finish them, then save again.</p>
           </section>
         )}
         <div className="mb-6 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
