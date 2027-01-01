@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { CalendarDays, Globe2, GraduationCap, Megaphone } from 'lucide-react';
 
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatDeadline } from '@/lib/relative-time';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
@@ -66,7 +66,7 @@ function PupilPanel({ data }: { data: PupilData }) {
                   className="text-[11.5px] text-slate-500"
                   suppressHydrationWarning
                 >
-                  {formatRelativeTime(item.occursAt)}
+                  {formatDeadline(item.occursAt)}
                 </p>
               </li>
             ))}

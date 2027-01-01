@@ -55,7 +55,7 @@ export default function GradebookView({ data }: GradebookViewProps) {
                         <p className="truncate text-[13.5px] font-semibold text-slate-900">
                           {row.title}
                         </p>
-                        <p className="text-[11.5px] text-slate-500 capitalize">
+                        <p className="text-[11.5px] text-slate-500 first-letter:uppercase">
                           {row.kind} — {row.count}{' '}
                           {row.kind === 'assignment' ? 'submission' : 'attempt'}
                           {row.count === 1 ? '' : 's'}
@@ -87,7 +87,7 @@ export default function GradebookView({ data }: GradebookViewProps) {
                           {row.title}
                         </p>
                         <p
-                          className="text-[11.5px] text-slate-500 capitalize"
+                          className="text-[11.5px] text-slate-500 first-letter:uppercase"
                           suppressHydrationWarning
                         >
                           {row.kind} — {formatRelativeTime(row.recordedAt)}

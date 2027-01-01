@@ -143,7 +143,10 @@ export function ResourcesView({
                     <td className="px-4 py-3 text-slate-600 capitalize">
                       {resource.lifecycle}
                     </td>
-                    <td className="px-4 py-3 text-slate-600">
+                    <td
+                      className="px-4 py-3 text-slate-600"
+                      suppressHydrationWarning
+                    >
                       {formatRelativeTime(resource.updatedAt)}
                     </td>
                     <td className="px-4 py-3 text-right">

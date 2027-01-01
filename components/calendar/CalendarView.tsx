@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { CalendarDays, Globe2, Loader2, X } from 'lucide-react';
 
 import { cancelCalendarEventAction } from '@/app/actions/calendar';
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatMoment, formatRelativeTime } from '@/lib/relative-time';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
@@ -72,8 +72,9 @@ function ItemRow({
           className="mt-1.5 text-[12px] text-slate-500"
           suppressHydrationWarning
         >
-          {formatRelativeTime(item.at)}
-          {item.endsAt && ` – ${formatRelativeTime(item.endsAt)}`}
+          {formatMoment(item.at)}
+          {item.endsAt && ` – ${formatMoment(item.endsAt)}`} (
+          {formatRelativeTime(item.at)})
         </p>
       </div>
       {canManage && (

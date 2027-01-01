@@ -16,7 +16,7 @@ import {
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatDeadline } from '@/lib/relative-time';
 import { createFileDownloadAction } from '@/app/actions/files';
 import {
   gradeSubmissionAction,
@@ -219,7 +219,7 @@ function SubmissionRow({
               className="text-[11.5px] text-slate-500"
               suppressHydrationWarning
             >
-              Submitted {formatRelativeTime(submittedAt)}
+              Submitted {formatDeadline(submittedAt)}
             </p>
             {note && <p className="mt-1 text-[12px] text-slate-600">{note}</p>}
             {error && (
@@ -286,7 +286,7 @@ function SubmissionRow({
           {timeline.map((event) => (
             <li key={`${event.occurredAt}-${event.action}`}>
               <span suppressHydrationWarning>
-                {formatRelativeTime(event.occurredAt)}
+                {formatDeadline(event.occurredAt)}
               </span>
               {' — '}
               {event.action.replaceAll('_', ' ').replaceAll('.', ' ')}
@@ -437,7 +437,7 @@ export default function SubmissionsView({
                 ? 'Published — submissions closed'
                 : assignment.availableFrom &&
                     new Date(assignment.availableFrom) > new Date()
-                  ? `Published — available ${formatRelativeTime(assignment.availableFrom)}`
+                  ? `Published — available ${formatDeadline(assignment.availableFrom)}`
                   : 'Published — accepting submissions'}
         </p>
         {assignment.instructions && (
@@ -479,7 +479,7 @@ export default function SubmissionsView({
             {assignment.dueAt && (
               <span suppressHydrationWarning>
                 {' '}
-                — due {formatRelativeTime(assignment.dueAt)}
+                — due {formatDeadline(assignment.dueAt)}
               </span>
             )}
           </p>
@@ -516,7 +516,7 @@ export default function SubmissionsView({
                         className="mr-auto text-slate-500"
                         suppressHydrationWarning
                       >
-                        Due {formatRelativeTime(student.effectiveDueAt)}
+                        Due {formatDeadline(student.effectiveDueAt)}
                       </span>
                     )}
                     <button

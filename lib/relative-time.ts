@@ -23,6 +23,35 @@ export function formatRelativeTime(iso: string): string {
   return RELATIVE_TIME.format(Math.round(deltaSeconds / size), unit);
 }
 
+const MOMENT: Intl.DateTimeFormatOptions = {
+  timeZone: 'Europe/London',
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+};
+const THIS_YEAR = new Intl.DateTimeFormat('en-GB', MOMENT);
+const OTHER_YEAR = new Intl.DateTimeFormat('en-GB', {
+  ...MOMENT,
+  year: 'numeric',
+});
+
+/** The day and time at school, e.g. "Fri 8 Jan, 16:00", with the year only when it is not this one. */
+export function formatMoment(iso: string): string {
+  const date = new Date(iso);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return (sameYear ? THIS_YEAR : OTHER_YEAR)
+    .format(date)
+    .replace(/^(\w+),/, '$1')
+    .replace(' at ', ', ');
+}
+
+/** "Fri 8 Jan, 16:00 (in 3 days)". "In 3 days" alone never says by what time. */
+export function formatDeadline(iso: string): string {
+  return `${formatMoment(iso)} (${formatRelativeTime(iso)})`;
+}
+
 const SCHOOL_HOUR = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London',
   hour: 'numeric',

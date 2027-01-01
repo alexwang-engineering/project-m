@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatRelativeTime, greeting } from '@/lib/relative-time';
+import {
+  formatDeadline,
+  formatRelativeTime,
+  greeting,
+} from '@/lib/relative-time';
 
 describe('relative time', () => {
   it('moves to the next unit instead of saying 60 minutes or 24 hours', () => {
@@ -12,6 +16,18 @@ describe('relative time', () => {
     expect(ago(40)).toBe('40 minutes ago');
     expect(ago(3 * 24 * 60)).toBe('3 days ago');
     expect(ago(400 * 24 * 60)).toBe('last year');
+  });
+});
+
+describe('deadline', () => {
+  it('gives the day, the time at school and how far away it is', () => {
+    const year = new Date().getFullYear();
+    expect(formatDeadline(`${year}-07-01T15:00:00Z`)).toMatch(
+      /^\w{3} 1 Jul, 16:00 \(.+\)$/,
+    );
+    expect(formatDeadline('2019-01-11T16:00:00Z')).toMatch(
+      /^Fri 11 Jan 2019, 16:00 \(\d+ years ago\)$/,
+    );
   });
 });
 

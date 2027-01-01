@@ -7,7 +7,7 @@ import { CheckCircle2, Clock, FileUp, Loader2, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatDeadline } from '@/lib/relative-time';
 import { createClient } from '@/lib/supabase/client';
 import { beginFileUploadAction } from '@/app/actions/files';
 import { submitAssignmentAction } from '@/app/actions/assignments';
@@ -164,7 +164,7 @@ function AssignmentCard({
             }
             suppressHydrationWarning
           >
-            Due {formatRelativeTime(assignment.dueAt)}
+            Due {formatDeadline(assignment.dueAt)}
           </span>
         ) : (
           <span>No deadline</span>

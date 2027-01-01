@@ -6,7 +6,7 @@ import { CheckCircle2, Loader2 } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatDeadline } from '@/lib/relative-time';
 import { submitQuizAttemptAction } from '@/app/actions/quizzes';
 import type { QuizDetail } from '@/lib/content/quizzes';
 import { attempt } from '@/lib/attempt';
@@ -40,7 +40,7 @@ function AttemptsList({ attempts }: { attempts: QuizDetail['attempts'] }) {
               className="text-[11.5px] text-slate-500"
               suppressHydrationWarning
             >
-              Submitted {formatRelativeTime(attempt.submittedAt)}
+              Submitted {formatDeadline(attempt.submittedAt)}
             </p>
           </div>
           <span className="bg-brand-50 text-brand-700 flex-shrink-0 rounded-full px-3 py-1 text-[12.5px] font-bold">
@@ -195,7 +195,7 @@ export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
               className="mt-0.5 text-[13px] text-slate-500"
               suppressHydrationWarning
             >
-              Due {formatRelativeTime(quiz.dueAt)}
+              Due {formatDeadline(quiz.dueAt)}
             </p>
           )}
         </div>
@@ -208,7 +208,7 @@ export default function QuizDetailView({ quiz }: QuizDetailViewProps) {
               {quiz.myAttempt.score}/{quiz.myAttempt.maxScore}
             </span>
             <p className="text-[13px] text-slate-500" suppressHydrationWarning>
-              Submitted {formatRelativeTime(quiz.myAttempt.submittedAt)}
+              Submitted {formatDeadline(quiz.myAttempt.submittedAt)}
             </p>
           </div>
         ) : (

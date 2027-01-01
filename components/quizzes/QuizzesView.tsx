@@ -6,7 +6,7 @@ import { CheckCircle2, Clock, HelpCircle, Plus } from 'lucide-react';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatRelativeTime } from '@/lib/relative-time';
+import { formatDeadline } from '@/lib/relative-time';
 import type { QuizSummary } from '@/lib/content/quizzes';
 
 interface QuizzesViewProps {
@@ -59,7 +59,7 @@ function QuizCard({ quiz }: { quiz: QuizSummary }) {
             }
             suppressHydrationWarning
           >
-            Due {formatRelativeTime(quiz.dueAt)}
+            Due {formatDeadline(quiz.dueAt)}
           </span>
         ) : (
           <span>No deadline</span>
