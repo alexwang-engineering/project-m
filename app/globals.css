@@ -54,11 +54,13 @@ h3 {
   text-wrap: balance;
 }
 
-button,
-input,
-textarea,
-select {
-  font: inherit;
+/* iPhones zoom the whole page into any field whose text is smaller than this. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 :focus-visible {
