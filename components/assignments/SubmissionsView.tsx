@@ -16,7 +16,7 @@ import {
 import { EmptyState } from '@/components/ui/EmptyState';
 import { SkipToContentLink } from '@/components/ui/SkipToContentLink';
 import { SubPageHeader } from '@/components/ui/SubPageHeader';
-import { formatDeadline } from '@/lib/relative-time';
+import { formatDeadline, isPast } from '@/lib/relative-time';
 import { createFileDownloadAction } from '@/app/actions/files';
 import {
   gradeSubmissionAction,
@@ -28,6 +28,7 @@ import {
 import type { AssignmentDetail } from '@/lib/content/assignments';
 import { PageBlocks, type BlockFileInfo } from '@/components/page-renderer';
 import { attempt } from '@/lib/attempt';
+import { useLeaveWarning } from '@/lib/leave-warning';
 
 interface SubmissionsViewProps {
   assignment: AssignmentDetail;
@@ -53,6 +54,13 @@ function GradeControl({
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(grade !== null);
   const [released, setReleased] = useState(gradeReleasedAt !== null);
+  const typed = value.trim() !== '' || feedback.trim() !== '';
+  const status = !saved
+    ? typed && 'Not saved yet.'
+    : released
+      ? 'The pupil can see this mark.'
+      : 'Saved. The pupil cannot see it until you release it.';
+  useLeaveWarning(!saved && typed);
 
   async function handleSave() {
     const parsed = Number(value);
@@ -131,24 +139,25 @@ function GradeControl({
           disabled={saving}
           className="bg-brand-600 hover:bg-brand-700 flex h-7 flex-shrink-0 items-center rounded-lg px-2.5 text-[11.5px] font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {saving ? (
-            <Loader2 size={12} className="animate-spin" />
-          ) : saved && grade === null ? (
-            'Saved'
-          ) : (
-            'Save'
-          )}
+          {saving ? <Loader2 size={12} className="animate-spin" /> : 'Save'}
         </button>
         <button
           type="button"
           onClick={handleRelease}
-          disabled={saving || released || !saved}
+          disabled={saving || (released && saved) || !saved}
           className="flex h-7 flex-shrink-0 items-center rounded-lg border border-slate-200 px-2.5 text-[11.5px] font-semibold text-slate-700 transition hover:border-[#254889] hover:text-[#254889] disabled:cursor-not-allowed disabled:opacity-50"
         >
-          {released ? 'Released' : 'Release'}
+          {released && saved ? 'Released' : 'Release'}
         </button>
       </div>
-      {error && <p className="text-[11px] text-[#c2483a]">{error}</p>}
+      <p role="status" className="text-[11.5px] text-slate-600">
+        {status}
+      </p>
+      {error && (
+        <p role="alert" className="text-[12px] text-[#c2483a]">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
@@ -187,7 +196,8 @@ function SubmissionRow({
 
   async function handleDownload() {
     const file = await getFile();
-    if (file) window.open(file.downloadUrl, '_blank', 'noopener,noreferrer');
+    // The link downloads, so this page stays. A new window would be blocked as a pop-up.
+    if (file) window.location.assign(file.downloadUrl);
   }
 
   async function handlePreview() {
@@ -205,8 +215,11 @@ function SubmissionRow({
   }
 
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex items-center justify-between gap-4">
+    <div
+      id={`submission-${id}`}
+      className="scroll-mt-40 rounded-xl border border-slate-200 bg-white p-4"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-3">
           <div className="bg-brand-50 text-brand-600 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-[10px]">
             <FileText size={17} strokeWidth={2} />
@@ -298,12 +311,43 @@ function SubmissionRow({
   );
 }
 
+type RosterEntry = NonNullable<AssignmentDetail['roster']>[number];
+
+const ROSTER_STATUS: Record<RosterEntry['status'], string> = {
+  not_submitted: 'Not handed in yet',
+  submitted: 'To mark',
+  marked: 'Marked, not released',
+  released: 'Released',
+  withdrawn: 'Withdrawn',
+};
+
+function isMissing(student: RosterEntry): boolean {
+  return student.status === 'not_submitted' && isPast(student.effectiveDueAt);
+}
+
+const ROSTER_FILTERS: readonly {
+  readonly title: string;
+  readonly includes: (student: RosterEntry) => boolean;
+}[] = [
+  { title: 'All', includes: () => true },
+  { title: 'To mark', includes: (s) => s.status === 'submitted' },
+  { title: 'Not handed in', includes: (s) => s.status === 'not_submitted' },
+  {
+    title: 'Marked',
+    includes: (s) => s.status === 'marked' || s.status === 'released',
+  },
+];
+
 export default function SubmissionsView({
   assignment,
   instructionFiles = {},
 }: SubmissionsViewProps) {
   const [changingState, setChangingState] = useState(false);
   const [stateError, setStateError] = useState<string | null>(null);
+  const [rosterFilter, setRosterFilter] = useState('All');
+  const shownInRoster =
+    ROSTER_FILTERS.find(({ title }) => title === rosterFilter)?.includes ??
+    (() => true);
   const [exception, setException] = useState<{
     studentId: string;
     withdraw: boolean;
@@ -344,6 +388,36 @@ export default function SubmissionsView({
     setChangingState(false);
     if (!result.ok) setStateError(result.message);
     else window.location.reload();
+  }
+
+  const unreleased = assignment.submissions.filter(
+    (submission) =>
+      submission.grade !== null && submission.gradeReleasedAt === null,
+  );
+
+  async function releaseAll() {
+    const count = unreleased.length;
+    if (
+      !window.confirm(
+        `Release ${count === 1 ? '1 saved mark' : `${count} saved marks`}? The pupils will see them.`,
+      )
+    )
+      return;
+    setChangingState(true);
+    setStateError(null);
+    for (const submission of unreleased) {
+      const result = await attempt(
+        releaseSubmissionGradeAction(assignment.id, submission.id),
+      );
+      if (!result.ok) {
+        setStateError(
+          `${submission.studentEmail ?? 'One mark'} could not be released: ${result.message}`,
+        );
+        setChangingState(false);
+        return;
+      }
+    }
+    window.location.reload();
   }
 
   async function saveException() {
@@ -405,14 +479,16 @@ export default function SubmissionsView({
                   {assignment.closedAt ? 'Reopen' : 'Close submissions'}
                 </button>
               )}
-              <button
-                type="button"
-                disabled={changingState}
-                onClick={() => changeState('archive')}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-[12px] font-semibold text-slate-600 disabled:opacity-50"
-              >
-                <Archive size={13} className="mr-1 inline" /> Archive
-              </button>
+              {assignment.lifecycle !== 'archived' && (
+                <button
+                  type="button"
+                  disabled={changingState}
+                  onClick={() => changeState('archive')}
+                  className="rounded-lg border border-slate-200 px-3 py-2 text-[12px] font-semibold text-slate-600 disabled:opacity-50"
+                >
+                  <Archive size={13} className="mr-1 inline" /> Archive
+                </button>
+              )}
             </div>
           ) : undefined
         }
@@ -496,8 +572,25 @@ export default function SubmissionsView({
             >
               Class status
             </h2>
+            <div
+              role="group"
+              aria-label="Show pupils"
+              className="mt-2 flex flex-wrap gap-1.5"
+            >
+              {ROSTER_FILTERS.map(({ title, includes }) => (
+                <button
+                  key={title}
+                  type="button"
+                  aria-pressed={rosterFilter === title}
+                  onClick={() => setRosterFilter(title)}
+                  className="aria-pressed:border-brand-500 aria-pressed:bg-brand-50 aria-pressed:text-brand-700 rounded-md border border-slate-200 px-2.5 py-1 text-[12px] font-semibold text-slate-600"
+                >
+                  {title} {assignment.roster?.filter(includes).length}
+                </button>
+              ))}
+            </div>
             <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-              {assignment.roster.map((student) => (
+              {assignment.roster.filter(shownInRoster).map((student) => (
                 <li
                   key={student.studentId}
                   className="rounded-lg bg-slate-50 px-3 py-2 text-[12px]"
@@ -506,8 +599,12 @@ export default function SubmissionsView({
                     <span className="truncate text-slate-700">
                       {student.studentEmail}
                     </span>
-                    <span className="font-semibold text-slate-500">
-                      {student.status.replace('_', ' ')}
+                    <span
+                      className={`shrink-0 font-semibold ${isMissing(student) ? 'text-[#a8402f]' : 'text-slate-600'}`}
+                    >
+                      {isMissing(student)
+                        ? 'Missing'
+                        : ROSTER_STATUS[student.status]}
                     </span>
                   </div>
                   <div className="mt-1.5 flex items-center gap-2 text-[11px]">
@@ -518,6 +615,14 @@ export default function SubmissionsView({
                       >
                         Due {formatDeadline(student.effectiveDueAt)}
                       </span>
+                    )}
+                    {student.submissionId && (
+                      <a
+                        href={`#submission-${student.submissionId}`}
+                        className="text-brand-600 font-semibold"
+                      >
+                        Open work
+                      </a>
                     )}
                     <button
                       type="button"
@@ -534,21 +639,23 @@ export default function SubmissionsView({
                     >
                       Extend
                     </button>
-                    <button
-                      type="button"
-                      disabled={changingState}
-                      onClick={() =>
-                        setException({
-                          studentId: student.studentId,
-                          withdraw: true,
-                          date: '',
-                          reason: '',
-                        })
-                      }
-                      className="font-semibold text-[#254889] disabled:opacity-50"
-                    >
-                      Withdraw
-                    </button>
+                    {student.status !== 'withdrawn' && (
+                      <button
+                        type="button"
+                        disabled={changingState}
+                        onClick={() =>
+                          setException({
+                            studentId: student.studentId,
+                            withdraw: true,
+                            date: '',
+                            reason: '',
+                          })
+                        }
+                        className="font-semibold text-[#254889] disabled:opacity-50"
+                      >
+                        Withdraw
+                      </button>
+                    )}
                   </div>
                   {exception?.studentId === student.studentId && (
                     <div className="mt-3 grid gap-2 border-t border-slate-200 pt-3">
@@ -566,6 +673,13 @@ export default function SubmissionsView({
                           className="rounded-lg border border-slate-200 px-3 py-2"
                         />
                       )}
+                      {!exception.withdraw &&
+                        exception.date &&
+                        isPast(exception.date) && (
+                          <p role="alert" className="text-[#a8402f]">
+                            Choose a time in the future.
+                          </p>
+                        )}
                       <input
                         aria-label="Exception reason"
                         placeholder="Reason (required)"
@@ -591,7 +705,8 @@ export default function SubmissionsView({
                           disabled={
                             changingState ||
                             !exception.reason.trim() ||
-                            (!exception.withdraw && !exception.date)
+                            (!exception.withdraw &&
+                              (!exception.date || isPast(exception.date)))
                           }
                           onClick={saveException}
                           className="rounded-lg bg-[#254889] px-3 py-2 font-semibold text-white disabled:opacity-50"
@@ -607,6 +722,22 @@ export default function SubmissionsView({
               ))}
             </ul>
           </section>
+        )}
+
+        {assignment.canManage && unreleased.length > 0 && (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-[13px] text-slate-700">
+            {unreleased.length === 1
+              ? '1 saved mark is not released yet.'
+              : `${unreleased.length} saved marks are not released yet.`}
+            <button
+              type="button"
+              disabled={changingState}
+              onClick={releaseAll}
+              className="bg-brand-600 hover:bg-brand-700 rounded-lg px-3 py-2 text-[12px] font-semibold text-white disabled:opacity-50"
+            >
+              Release all
+            </button>
+          </div>
         )}
 
         {assignment.submissions.length === 0 ? (
