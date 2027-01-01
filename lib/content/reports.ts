@@ -3,10 +3,9 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { Database } from '@/lib/database.types';
+import { AUDIT_LOG_LIMIT } from '@/lib/audit-range';
 
 type Client = SupabaseClient<Database>;
-
-const AUDIT_LOG_LIMIT = 5000;
 
 export interface AuditLogEntry {
   readonly id: number;
